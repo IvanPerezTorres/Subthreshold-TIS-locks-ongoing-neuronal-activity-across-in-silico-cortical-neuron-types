@@ -37,7 +37,7 @@ normalizing its histogram to a uniform density of 1. Radius is the square root o
 type-mean density. The HFS comparison is RMS-matched. Figure 5 retains the original
 24-bin convention and clips heatmap colors at 3.2.
 
-The three-rate Figure 5 update and S1–S6 reconstruction were developed with ChatGPT assistance.
+The three-rate Figure 5 update and S1–S6 reconstruction were developed with ChatGPT-Copilot assistance.
 The polar plots reconstruct the manuscript from the archived phases. The original polar plotting
 source was unavailable. The verification script checks the bundled data, phase statistics and
 output files. It does not rerun simulations or validate raw voltage traces.
