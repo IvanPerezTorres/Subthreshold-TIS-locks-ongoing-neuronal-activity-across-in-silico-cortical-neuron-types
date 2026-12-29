@@ -19,17 +19,30 @@ time limit).
 | 5c | `slurm/submit.sh connected` | The main experiment again, with connections among the postsynaptic neurons (MPI) |
 | 6 | `python analyse.py [--connected]` | Locking caused by the field, its interval, and the number of inputs needed |
 
-Before step 1, compile the mechanisms with optimisation and check that every cell is built correctly (a few minutes):
+Before step 1, compile the mechanisms with optimisation (`-O2`). Without it the runs take more than twice as long. Delete
+the files of an earlier compile first: they are reused without a warning, even if they were made without `-O2`.
 
-    (cd simulation && nrnivmodl -incflags -O2 mechanisms)
-    (cd network_transfer && python neuron_setup.py --check)
+Linux, from the repository folder:
 
-Without optimisation the runs take more than twice as long. NEURON installed with pip on Linux uses `-O2` by default;
-on Windows the default does not. After changing the flags, delete `simulation/x86_64/` (or `nrnmech.dll`) first.
+    cd simulation
+    rm -rf x86_64
+    nrnivmodl -incflags -O2 mechanisms
+    cd ..
 
-Add `--dry-run` after a stage to see the jobs without
-submitting. Run a stage again after a failure or a time limit: only what is missing is submitted. Results go to
-`results/network_transfer/`, or to `$TRANSFER_RESULTS`.
+Windows (PowerShell), where `nrnivmodl` has no `-incflags`:
+
+    cd simulation
+    Remove-Item mechanisms\*.o, mechanisms\*.cpp, nrnmech.dll -ErrorAction SilentlyContinue
+    $env:MAKEFLAGS = "EXTRA_FLAGS=-O2"
+    nrnivmodl mechanisms
+    Remove-Item Env:MAKEFLAGS
+    cd ..
+
+Then check that all 41 cells are built correctly (a few minutes): `cd network_transfer`, then
+`python neuron_setup.py --check`.
+
+Add `--dry-run` after a stage to see the jobs without submitting. Run a stage again after a failure or
+a time limit: only what is missing is submitted. Results go to `results/network_transfer/`, or to `$TRANSFER_RESULTS`.
 
 `python sample_size.py` gives the spikes needed at each field, for gains that you assume.
 

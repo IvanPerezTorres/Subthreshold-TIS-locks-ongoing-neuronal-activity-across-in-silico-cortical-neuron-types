@@ -83,7 +83,7 @@ def check_build(cell_id, found):
 def build_cell(cell_id, dt, temp, verbose=False, check=True):
     """(h, NeuronSim_myelin) for a cell of paper 1, checked. Stops if the cell is not the expected one."""
     if not any((SIM_DIR / d).exists() for d in ("x86_64", "arm64", "nrnmech.dll")):
-        raise SystemExit(f"Compile the mechanisms first: cd {SIM_DIR} && nrnivmodl -incflags -O2 mechanisms")
+        raise SystemExit(f"Compile the mechanisms in {SIM_DIR} first. network_transfer/README.md gives the commands.")
     os.chdir(SIM_DIR)                         # the hoc files load each other by relative path
     sys.path.insert(0, str(SIM_DIR))
     import matplotlib
