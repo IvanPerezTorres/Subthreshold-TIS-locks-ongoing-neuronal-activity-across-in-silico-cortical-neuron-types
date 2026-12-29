@@ -15,7 +15,7 @@ import numpy as np
 import settings as S
 from common import net_file, network_cells, post_tuning_file, save_npz
 from network_inputs import connections, input_locking, trains
-from presynaptic import SIM_DIR
+from neuron_setup import SIM_DIR
 from postsynaptic import PostsynapticCell, choose_inputs, stimulation_order
 from surrogate import Surrogate, load, placeholder_model
 

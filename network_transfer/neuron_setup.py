@@ -1,0 +1,142 @@
+"""Loading NEURON and building a cell, with a check that the cell was built correctly.
+
+Importing this module switches NEURON's graphical interface off, so it must come before any import of neuron. The cell
+model of paper 1 imports neuron.gui, which starts a background thread that processes window events. With a display
+(Windows, a Linux desktop, ssh -X) that thread runs while the hoc files build the cell: builds crash, hang, or finish with
+a wrong cell and no error. So every build is also compared with cell_reference.json.
+
+    python neuron_setup.py --check 16 37      build these cells and compare (no number: all cells)
+    python neuron_setup.py --write            make cell_reference.json again, after a change to the cell models"""
+import argparse
+import contextlib
+import io
+import json
+import math
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+SIM_DIR = Path(os.environ.get("TIS_SIM_DIR", ROOT / "simulation")).resolve()
+REFERENCE = HERE / "cell_reference.json"
+TOLERANCE = 1e-6                              # relative, for the sums; counts must be equal
+
+
+def no_gui():
+    options = os.environ.get("NEURON_MODULE_OPTIONS", "")
+    if "-nogui" in options.split():
+        return
+    if "neuron" in sys.modules:
+        raise RuntimeError("NEURON was imported with its graphical interface on, so cells may be built wrongly. "
+                           "Import neuron_setup first, or set NEURON_MODULE_OPTIONS=-nogui")
+    os.environ["NEURON_MODULE_OPTIONS"] = f"-nogui {options}".strip()
+
+
+no_gui()
+
+
+def fingerprint(h):
+    """Counts and sums that change when the shape, the channels, the wiring or the field positions of the cell change."""
+    f = {"sections": 0, "segments": 0, "length_um": 0.0, "area_um2": 0.0, "axial_resistance_Mohm": 0.0,
+         "capacitance": 0.0, "field_position_um": 0.0, "mechanisms": {}, "conductances": {}}
+    for sec in h.allsec():
+        f["sections"] += 1
+        f["segments"] += sec.nseg
+        f["length_um"] += sec.L
+        for seg in sec:
+            area, ri = seg.area(), seg.ri()
+            f["area_um2"] += area
+            f["capacitance"] += seg.cm * area
+            f["axial_resistance_Mohm"] += ri if ri < 1e20 else 0.0
+            for mech in seg:
+                name = mech.name()
+                f["mechanisms"][name] = f["mechanisms"].get(name, 0) + 1
+                if name == "xtra":
+                    f["field_position_um"] += abs(mech.x) + 2 * abs(mech.y) + 3 * abs(mech.z)
+                for var in mech:
+                    key = var.name()
+                    if key.startswith("g") and ("bar" in key.lower() or key == "g_pas"):
+                        f["conductances"][key] = f["conductances"].get(key, 0.0) + var[0] * area
+    return f
+
+
+def differences(found, expected, name=""):
+    """List of what differs, as text."""
+    if isinstance(expected, dict):
+        return [d for k in sorted(set(found) | set(expected))
+                for d in differences(found.get(k, 0), expected.get(k, 0), f"{name} {k}".strip())]
+    same = found == expected if isinstance(expected, int) else math.isclose(found, expected, rel_tol=TOLERANCE, abs_tol=1e-12)
+    return [] if same else [f"{name}: {found:.10g} instead of {expected:.10g}"]
+
+
+def check_build(cell_id, found):
+    reference = json.loads(REFERENCE.read_text())
+    if str(cell_id) not in reference:
+        raise RuntimeError(f"cell {cell_id} is not in {REFERENCE.name}: add it with python neuron_setup.py --write")
+    wrong = differences(found, reference[str(cell_id)])
+    if wrong:
+        raise RuntimeError(f"cell {cell_id} was built wrongly, nothing was simulated. " + "; ".join(wrong[:5]))
+
+
+def build_cell(cell_id, dt, temp, verbose=False, check=True):
+    """(h, NeuronSim_myelin) for a cell of paper 1, checked. Stops if the cell is not the expected one."""
+    if not any((SIM_DIR / d).exists() for d in ("x86_64", "arm64", "nrnmech.dll")):
+        raise SystemExit(f"Compile the mechanisms first: cd {SIM_DIR} && nrnivmodl -incflags -O2 mechanisms")
+    os.chdir(SIM_DIR)                         # the hoc files load each other by relative path
+    sys.path.insert(0, str(SIM_DIR))
+    import matplotlib
+    matplotlib.use("Agg")
+    with contextlib.nullcontext() if verbose else contextlib.redirect_stdout(io.StringIO()):
+        from neuron import h
+        from Neuron_model_metrics_complete_axon import NeuronSim_myelin
+        sim = NeuronSim_myelin(human_or_mice=1, cell_id=cell_id, temp=temp, dt=dt, myelin=True)
+    if check:
+        check_build(cell_id, fingerprint(h))
+    return h, sim
+
+
+def main():
+    sys.path.insert(0, str(ROOT))
+    import settings as S
+    from config import CELL_NAMES
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--check", type=int, nargs="*")
+    p.add_argument("--write", action="store_true")
+    p.add_argument("--one", type=int, help=argparse.SUPPRESS)
+    p.add_argument("--jobs", type=int, default=2, help="builds at the same time")
+    a = p.parse_args()
+    if a.one:
+        h, _ = build_cell(a.one, S.DT_MS, S.TEMP_C, check=False)
+        print("FINGERPRINT", json.dumps(fingerprint(h)))
+        return
+    if not a.write and a.check is None:
+        p.error("give --check or --write")
+    from concurrent.futures import ThreadPoolExecutor
+    cells = a.check or range(1, len(CELL_NAMES) + 1)
+
+    def one(c):                               # a process of its own for every cell
+        r = subprocess.run([sys.executable, __file__, "--one", str(c)], capture_output=True, text=True)
+        lines = [x for x in r.stdout.splitlines() if x.startswith("FINGERPRINT ")]
+        return json.loads(lines[0][12:]) if r.returncode == 0 and lines else None
+    with ThreadPoolExecutor(a.jobs) as pool:
+        found = dict(zip(cells, pool.map(one, cells)))
+    failed = [c for c, f in found.items() if f is None]
+    if a.write:
+        if failed:
+            raise SystemExit(f"cells {failed} could not be built, so nothing was written")
+        REFERENCE.write_text(json.dumps({str(c): f for c, f in found.items()}, indent=1) + "\n")
+        return print(f"wrote {len(found)} cells to {REFERENCE.name}")
+    reference = json.loads(REFERENCE.read_text())
+    wrong = {c: differences(f, reference[str(c)]) for c, f in found.items() if f}
+    wrong = {c: d for c, d in wrong.items() if d}
+    for c, d in wrong.items():
+        print(f"cell {c}: " + "; ".join(d[:5]))
+    print(f"{len(found) - len(failed) - len(wrong)} of {len(found)} cells are correct"
+          + (f"; could not be built: {failed}" if failed else ""))
+    sys.exit(bool(failed or wrong))
+
+
+if __name__ == "__main__":
+    main()

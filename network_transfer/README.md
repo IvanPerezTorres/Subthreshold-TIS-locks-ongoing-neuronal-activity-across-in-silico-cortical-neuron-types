@@ -19,7 +19,15 @@ time limit).
 | 5c | `slurm/submit.sh connected` | The main experiment again, with connections among the postsynaptic neurons (MPI) |
 | 6 | `python analyse.py [--connected]` | Locking caused by the field, its interval, and the number of inputs needed |
 
-Before step 1: `cd simulation && nrnivmodl mechanisms`. Add `--dry-run` after a stage to see the jobs without
+Before step 1, compile the mechanisms with optimisation and check that every cell is built correctly (a few minutes):
+
+    (cd simulation && nrnivmodl -incflags -O2 mechanisms)
+    (cd network_transfer && python neuron_setup.py --check)
+
+Without optimisation the runs take more than twice as long. NEURON installed with pip on Linux uses `-O2` by default;
+on Windows the default does not. After changing the flags, delete `simulation/x86_64/` (or `nrnmech.dll`) first.
+
+Add `--dry-run` after a stage to see the jobs without
 submitting. Run a stage again after a failure or a time limit: only what is missing is submitted. Results go to
 `results/network_transfer/`, or to `$TRANSFER_RESULTS`.
 
@@ -46,6 +54,9 @@ Different here:
 - Inputs whose type is not simulated in the field borrow the locking of a type that is (`SURROGATE_TYPE`).
 - The surrogate assumes that locking grows with the square of the field (`--free_p` tests that) and that the field
   does not change the rate (`rate_ratio` in `surrogate.json` shows whether it does).
+- NEURON must load without its graphical interface. With a display, its window thread can crash a cell build or leave a
+  wrong cell without an error. `neuron_setup.py` switches it off and compares every cell with `cell_reference.json`; a
+  wrong cell stops the run. Scripts of your own should import `neuron_setup` before `neuron`.
 - With connections, the statistical unit is the whole run, not the neuron.
 - `--placeholder` runs use made-up spike trains to test the code. The analysis prints a warning when it meets one.
 

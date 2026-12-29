@@ -4,6 +4,7 @@ set -uo pipefail
 tasks=$1; first=$2; per_job=$3; code=$4
 source "$5"; setup_env
 export OMP_NUM_THREADS=1
+export NEURON_MODULE_OPTIONS=-nogui      # with a display, NEURON's window thread can corrupt a cell while it is built
 cd "$code" || exit 1
 start=$(( (first + SLURM_ARRAY_TASK_ID) * per_job + 1 )); failed=0
 while IFS= read -r line; do

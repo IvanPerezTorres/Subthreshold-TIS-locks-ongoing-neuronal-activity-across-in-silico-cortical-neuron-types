@@ -6,18 +6,16 @@ Simulation_TIS_parallel.py: one synapse in place of the tuned background, and on
 """
 import contextlib
 import io
-import os
 import sys
 from pathlib import Path
 
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent
-SIM_DIR = Path(os.environ.get("TIS_SIM_DIR", ROOT / "simulation")).resolve()
-sys.path[:0] = [str(HERE), str(ROOT)]
+sys.path[:0] = [str(HERE), str(HERE.parent)]
 
 import settings as S                                             # noqa: E402
+from neuron_setup import build_cell                              # noqa: E402
 from config import F1_HZ, F2_HZ, HFS_AMPLITUDE_FACTOR, cell_type  # noqa: E402
 
 CONDITIONS = ("baseline", "TIS", "HFS")
@@ -68,24 +66,14 @@ class PresynapticCell:
     def __init__(self, cell_id, dt=S.DT_MS, cut_axon_um=None, verbose=False):
         """cut_axon_um removes the axon beyond that path distance. About ten times faster, for tuning WITHOUT a
         field only: the field acts on the whole axon, so stimulated runs must keep it."""
-        if not any((SIM_DIR / d).exists() for d in ("x86_64", "arm64", "nrnmech.dll")):
-            raise SystemExit(f"Compile the mechanisms first: cd {SIM_DIR} && nrnivmodl mechanisms")
-        os.chdir(SIM_DIR)                     # the hoc files load each other by relative path
-        sys.path.insert(0, str(SIM_DIR))
-        import matplotlib
-        matplotlib.use("Agg")
+        self.cell_id, self.type, self.dt, self.cut_axon_um = cell_id, cell_type(cell_id), dt, cut_axon_um
+        self.h, self.sim = build_cell(cell_id, dt, S.TEMP_C, verbose)
+        self.soma = self.sim.cell._get_soma_section()
         with contextlib.nullcontext() if verbose else contextlib.redirect_stdout(io.StringIO()):
-            from neuron import h
-            from Neuron_model_metrics_complete_axon import NeuronSim_myelin
-            from elec_field import UniformField
-            self.h = h
-            self.cell_id, self.type, self.dt = cell_id, cell_type(cell_id), dt
-            self.sim = NeuronSim_myelin(human_or_mice=1, cell_id=cell_id, temp=S.TEMP_C, dt=dt, myelin=True)
-            self.cut_axon_um = cut_axon_um
-            self.soma = self.sim.cell._get_soma_section()
             if cut_axon_um is not None:
-                cut_axon(h, self.soma, cut_axon_um)
+                cut_axon(self.h, self.soma, cut_axon_um)
             else:
+                from elec_field import UniformField
                 self._apply_field_direction(UniformField)
             self.axon_sec, self.axon_x, self.axon_um = self.sim.cell._find_midpoint_axon()
         self._add_synapse()

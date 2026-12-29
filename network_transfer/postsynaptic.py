@@ -4,15 +4,11 @@ The map of a cell (cells/<name>/synapses/synapses.tsv) lists every contact: pres
 strength, delay and short-term dynamics. Excitatory neurons are added until there are n_inputs of them: an added
 neuron copies the contacts of a mapped one and puts them at other mapped excitatory places. Inhibition stays as
 mapped. No field and no baseline input reach this neuron."""
-import contextlib
-import io
-import os
-import sys
-
 import numpy as np
 
 import settings as S
-from presynaptic import SIM_DIR, cut_axon, find_spikes
+from neuron_setup import SIM_DIR, build_cell
+from presynaptic import cut_axon, find_spikes
 from config import cell_name, cell_type
 
 COL = {"pre": 1, "mtype": 2, "list": 3, "sec": 4, "x": 5, "type": 6, "dep": 7, "fac": 8, "use": 9, "tau_d": 10, "delay": 11, "weight": 12}
@@ -63,17 +59,9 @@ def stimulation_order(inputs):
 
 class PostsynapticCell:
     def __init__(self, cell_id, copy, n_inputs, seed=0, verbose=False):
-        if not any((SIM_DIR / d).exists() for d in ("x86_64", "arm64", "nrnmech.dll")):
-            raise SystemExit(f"Compile the mechanisms first: cd {SIM_DIR} && nrnivmodl mechanisms")
-        os.chdir(SIM_DIR)
-        sys.path.insert(0, str(SIM_DIR))
-        import matplotlib
-        matplotlib.use("Agg")
-        with contextlib.nullcontext() if verbose else contextlib.redirect_stdout(io.StringIO()):
-            from neuron import h
-            from Neuron_model_metrics_complete_axon import NeuronSim_myelin
-            self.h, self.cell_id, self.copy, self.type = h, cell_id, copy, cell_type(cell_id)
-            self.sim = NeuronSim_myelin(human_or_mice=1, cell_id=cell_id, temp=S.TEMP_C, dt=S.POST_DT_MS, myelin=True)
+        self.cell_id, self.copy, self.type = cell_id, copy, cell_type(cell_id)
+        self.h, self.sim = build_cell(cell_id, S.POST_DT_MS, S.TEMP_C, verbose)
+        h = self.h
         self.soma = self.sim.cell._get_soma_section()
         cut_axon(h, self.soma, S.AXON_CUT_UM)
         self.sections = {s.name().split(".")[-1]: s for s in h.allsec()}

@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parents[2])]
+import neuron_setup                                                                   # noqa: E402
 import settings as S                                                                  # noqa: E402
 import analyse                                                                        # noqa: E402
 from network_inputs import connections, trains                                                # noqa: E402
@@ -172,3 +173,31 @@ def test_shifted_control_keeps_locking_but_loses_the_common_phase():
     pooled = [plv(beat_phase(np.concatenate(t))) for t in (tis, shifted)]
     assert abs(each[0] - each[1]) < 0.02 and pooled[0] > 0.27 and pooled[1] < 0.12
     assert [len(x) for x in shifted] == [len(x) for x in none]
+
+
+def test_neuron_loads_without_its_graphical_interface(monkeypatch):
+    monkeypatch.delitem(sys.modules, "neuron", raising=False)
+    monkeypatch.setenv("NEURON_MODULE_OPTIONS", "-NSTACK 100000")
+    neuron_setup.no_gui()
+    assert neuron_setup.os.environ["NEURON_MODULE_OPTIONS"].split() == ["-nogui", "-NSTACK", "100000"]
+    monkeypatch.delenv("NEURON_MODULE_OPTIONS")
+    monkeypatch.setitem(sys.modules, "neuron", object())
+    with pytest.raises(RuntimeError, match="graphical interface"):
+        neuron_setup.no_gui()
+
+
+def test_no_file_imports_neuron_before_the_option_is_set():
+    for path in Path(neuron_setup.__file__).parent.glob("*.py"):
+        lines = path.read_text().splitlines()
+        assert not [x for x in lines if x.startswith(("from neuron import", "import neuron\n"))], path.name
+        if any(x.strip().startswith("from neuron import") for x in lines) and path.name != "neuron_setup.py":
+            assert any(x.startswith("from neuron_setup import") for x in lines), path.name
+
+
+def test_wrong_cell_stops_the_run():
+    good = neuron_setup.json.loads(neuron_setup.REFERENCE.read_text())
+    assert set(good) == {str(i) for i in range(1, 42)}
+    neuron_setup.check_build(37, good["37"])
+    for change in ({"segments": 8622}, {"area_um2": good["37"]["area_um2"] * 1.001}, {"mechanisms": {}}):
+        with pytest.raises(RuntimeError, match="built wrongly"):
+            neuron_setup.check_build(37, {**good["37"], **change})
