@@ -64,16 +64,14 @@ def cut_axon(h, soma, beyond_um):
 class PresynapticCell:
     """Build once, then call run() as often as needed; run() always starts from the same initial state."""
 
-    def __init__(self, cell_id, dt=S.DT_MS, cut_axon_um=None, verbose=False):
-        """cut_axon_um removes the axon beyond that path distance. About ten times faster, for tuning WITHOUT a
-        field only: the field acts on the whole axon, so stimulated runs must keep it."""
-        self.cell_id, self.type, self.dt, self.cut_axon_um = cell_id, cell_type(cell_id), dt, cut_axon_um
-        self.h, self.sim = build_cell(cell_id, dt, S.TEMP_C, verbose)
+    def __init__(self, cell_id, dt=S.DT_MS, field=True, verbose=False):
+        """field=False: the same cell without the parts that only the field needs. It gives the same voltages 5 to 7
+        times faster, for tuning."""
+        self.cell_id, self.type, self.dt, self.field = cell_id, cell_type(cell_id), dt, field
+        self.h, self.sim = build_cell(cell_id, dt, S.TEMP_C, verbose, field=field)
         self.soma = self.sim.cell._get_soma_section()
         with contextlib.nullcontext() if verbose else contextlib.redirect_stdout(io.StringIO()):
-            if cut_axon_um is not None:
-                cut_axon(self.h, self.soma, cut_axon_um)
-            else:
+            if field:
                 from elec_field import UniformField
                 self._apply_field_direction(UniformField)
             self.axon_sec, self.axon_x, self.axon_um = self.sim.cell._find_midpoint_axon()
@@ -117,8 +115,8 @@ class PresynapticCell:
         """Simulate total_ms of stimulation. inputs_ms are in simulated time. Returns a dict; spike times are
         in simulated time, and the field starts at onset_ms."""
         h = self.h
-        if amp and self.cut_axon_um is not None:
-            raise ValueError("a stimulated neuron needs its full axon")
+        if amp and not self.field:
+            raise ValueError("this cell was built without the mechanism that carries the field")
         t_wave, wave = waveform(condition, amp, total_ms)
         pad = np.linspace(0, S.ONSET_MS, int(S.SAMPLING_RATE_HZ * S.ONSET_MS * 1e-3))
         tv = h.Vector(np.hstack((pad, t_wave + S.ONSET_MS)))

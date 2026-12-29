@@ -79,9 +79,9 @@ def stimulation_order(inputs):
 
 
 class PostsynapticCell:
-    def __init__(self, cell_id, copy, n_inputs, seed=0, verbose=False):
+    def __init__(self, cell_id, copy, n_inputs, seed=0, verbose=False, field=False):          # never stimulated
         self.cell_id, self.copy, self.type = cell_id, copy, cell_type(cell_id)
-        self.h, self.sim = build_cell(cell_id, S.POST_DT_MS, S.TEMP_C, verbose)
+        self.h, self.sim = build_cell(cell_id, S.POST_DT_MS, S.TEMP_C, verbose, field=field)
         h = self.h
         self.soma = self.sim.cell._get_soma_section()
         cut_axon(h, self.soma, S.AXON_CUT_UM)

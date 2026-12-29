@@ -71,20 +71,54 @@ def differences(found, expected, name=""):
     return [] if same else [f"{name}: {found:.10g} instead of {expected:.10g}"]
 
 
-def check_build(cell_id, found):
+def check_build(cell_id, found, field=True):
     reference = json.loads(REFERENCE.read_text())
     if str(cell_id) not in reference:
         raise RuntimeError(f"cell {cell_id} is not in {REFERENCE.name}: add it with python neuron_setup.py --write")
-    wrong = differences(found, reference[str(cell_id)])
+    expected = reference[str(cell_id)]
+    if not field:
+        expected["mechanisms"].pop("extracellular")
+    wrong = differences(found, expected)
     if wrong:
         raise RuntimeError(f"cell {cell_id} was built wrongly, nothing was simulated. " + "; ".join(wrong[:5]))
+
+
+def _load_hoc(h):
+    for f in ("stdrun", "nrngui", "import3d", "interpCoordinates", "setPointers", "cellChooser_myelin"):
+        h.load_file(f"{f}.hoc")               # same order as NeuronSim_myelin, which then finds them loaded
+
+
+def hoc_proc(text, name):
+    """The source of one hoc procedure."""
+    start = text.index(f"proc {name}()")
+    depth, i = 0, start
+    while True:
+        if text.startswith("//", i):
+            i = text.index("\n", i)
+        depth += {"{": 1, "}": -1}.get(text[i], 0)
+        i += 1
+        if text[i - 1] == "}" and depth == 0:
+            return text[start:i]
+
+
+def _leave_out_extracellular(h):
+    """Redefine two procedures of paper 1 in memory, so that the cell has no 'extracellular' mechanism. Only the field
+    needs it, and without it a run is 5 to 7 times faster. The files stay unchanged. xtra then writes its zero into itself."""
+    chooser = hoc_proc(Path("cellChooser_myelin.hoc").read_text(encoding="utf-8"), "cell_chooser")
+    pointers = hoc_proc(Path("setPointers.hoc").read_text(encoding="utf-8"), "setpointers")
+    if chooser.count("insert extracellular\n") != 2:
+        raise RuntimeError("cellChooser_myelin.hoc has changed: check _leave_out_extracellular()")
+    chooser = chooser.replace("insert extracellular\n", "\n")
+    changed = pointers.replace(' && ismembrane("extracellular")', "").replace("e_extracellular(x)", "es2_xtra(x)")
+    if "extracellular" in changed or changed == pointers:
+        raise RuntimeError("setPointers.hoc has changed: check _leave_out_extracellular()")
+    if not (h(changed) and h(chooser)):
+        raise RuntimeError("the changed hoc procedures could not be loaded")
 
 
 def _add_extra_cells(h):
     """Append the cells of this study to paper 1's list, so that cell_chooser() finds them. Its files stay unchanged."""
     from cell_list import EXTRA_CELLS, cell_folder
-    for f in ("stdrun", "nrngui", "import3d", "interpCoordinates", "setPointers", "cellChooser_myelin"):
-        h.load_file(f"{f}.hoc")               # same order as NeuronSim_myelin, which then finds them loaded
     for cell_id in sorted(EXTRA_CELLS):       # cell_chooser() looks in simulation/cells/<name>
         path = os.path.relpath(cell_folder(cell_id, SIM_DIR), SIM_DIR / "cells").replace(os.sep, "/")
         h.cell_names.append(h.String(path))
@@ -92,8 +126,9 @@ def _add_extra_cells(h):
             raise RuntimeError(f"cell {cell_id} would become number {int(h.cell_names.count())}")
 
 
-def build_cell(cell_id, dt, temp, verbose=False, check=True):
-    """(h, NeuronSim_myelin) for a cell of paper 1 or of cells/, checked. Stops if the cell is not the expected one."""
+def build_cell(cell_id, dt, temp, verbose=False, check=True, field=True):
+    """(h, NeuronSim_myelin) for a cell of paper 1 or of cells/, checked. Stops if the cell is not the expected one.
+    field=False gives a faster cell with the same voltages, to which no field can be applied."""
     if not any((SIM_DIR / d).exists() for d in ("x86_64", "arm64", "nrnmech.dll")):
         raise SystemExit(f"Compile the mechanisms in {SIM_DIR} first. network_transfer/README.md gives the commands.")
     os.chdir(SIM_DIR)                         # the hoc files load each other by relative path
@@ -103,11 +138,15 @@ def build_cell(cell_id, dt, temp, verbose=False, check=True):
     with contextlib.nullcontext() if verbose else contextlib.redirect_stdout(io.StringIO()):
         from neuron import h
         from Neuron_model_metrics_complete_axon import NeuronSim_myelin
+        if cell_id > 41 or not field:
+            _load_hoc(h)
+        if not field:
+            _leave_out_extracellular(h)
         if cell_id > 41:
             _add_extra_cells(h)
         sim = NeuronSim_myelin(human_or_mice=1, cell_id=cell_id, temp=temp, dt=dt, myelin=True)
     if check:
-        check_build(cell_id, fingerprint(h))
+        check_build(cell_id, fingerprint(h), field)
     return h, sim
 
 

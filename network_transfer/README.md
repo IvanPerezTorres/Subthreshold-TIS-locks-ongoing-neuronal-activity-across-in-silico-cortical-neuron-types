@@ -10,7 +10,7 @@ time limit).
 ## Steps
 | Step | Command | What it does |
 |---|---|---|
-| 1 | `slurm/submit.sh tune` | Strength of one synapse per cell model for 1 Hz, mostly on a cell with a short axon |
+| 1 | `slurm/submit.sh tune` | Strength of one synapse per cell model for 1 Hz, with the full axon |
 | 2 | `slurm/submit.sh presynaptic` | Detailed neurons with full axons in the field; saves spike times |
 | 1b, 2b | `slurm/submit.sh tune_baskets`, `presynaptic_baskets` | Optional: the same two steps for the L5 basket cells |
 | 3 | `python surrogate.py fit` | Fits rate, interval regularity and locking against field, with uncertainty |
@@ -60,6 +60,9 @@ Two controls run at 10 V/m with all inputs stimulated: `HFS` (no beat) and `SHIF
 input, so every input is locked but they share no phase).
 
 Different here:
+- **Speed:** cells that never get a field (tuning, and the unstimulated neurons) are built without NEURON's `extracellular`
+  mechanism, which only the field needs. Single cells then run 5 to 7 times faster and driven neurons about 2.5 times.
+  Voltages agree to 0.000001 mV at first. In a strongly driven neuron, rounding differences then grow, as in any such model.
 - **Baseline:** one synapse with 100 weak random inputs per second replaces hundreds of tuned synapses.
 - **Seeds:** each neuron has its own input. The first study used seed 123 throughout, which would make a population
   fire together. TIS, HFS and no-field runs of the same neuron share their input, so they are compared in pairs.

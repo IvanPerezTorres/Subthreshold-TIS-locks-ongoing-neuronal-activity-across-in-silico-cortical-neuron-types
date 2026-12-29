@@ -62,14 +62,3 @@ def strength_for(rate, a, k):
     if np.log(rate) >= a:
         raise RuntimeError(f"the fitted curve never reaches {rate} Hz")
     return k / (a - np.log(rate))
-
-
-def fit_shift(strengths, spikes, seconds, a, k):
-    """Factor f so that the short-axon curve, read at strength / f, gives the spike counts of the full cell."""
-    from scipy.optimize import minimize_scalar
-    x, n, s = (np.asarray(v, float) for v in (strengths, spikes, seconds))
-
-    def nll(lf):
-        logr = a - k * np.exp(lf) / x
-        return np.sum(np.exp(logr) * s - n * logr)
-    return float(np.exp(minimize_scalar(nll, bounds=(-1.5, 1.5), method="bounded").x))

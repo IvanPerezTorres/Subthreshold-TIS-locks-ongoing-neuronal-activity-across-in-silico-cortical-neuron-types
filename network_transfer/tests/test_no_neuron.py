@@ -17,7 +17,7 @@ from sample_size import spikes_needed                                           
 from spikes import beat_phase, input_times, plv, ppc                                  # noqa: E402
 from surrogate import Surrogate, fit, fit_locking, placeholder_model                  # noqa: E402
 from common import save_npz                                                           # noqa: E402
-from tuning import find_strength, fit_curve, fit_shift, strength_for                                                      # noqa: E402
+from tuning import find_strength, fit_curve, strength_for                                                    # noqa: E402
 
 
 def test_beat_phase_is_even_and_zero_at_envelope_peak():
@@ -126,7 +126,13 @@ def test_cheap_tuning_curve():
     rate = lambda x, f=1.0: np.exp(1.7 - 1.28e-3 * f / x)                              # noqa: E731
     a, k = fit_curve(w, rng.poisson(rate(w) * 200), np.full(8, 200.0))
     assert rate(strength_for(1.0, a, k)) == pytest.approx(1.0, rel=0.1)
-    assert fit_shift(w, rate(w, 1.3) * 100, np.full(8, 100.0), a, k) == pytest.approx(1.3, rel=0.1)
+
+
+def test_procedures_of_paper_1_can_be_taken_out_of_their_files():
+    chooser = neuron_setup.hoc_proc((neuron_setup.SIM_DIR / "cellChooser_myelin.hoc").read_text(), "cell_chooser")
+    pointers = neuron_setup.hoc_proc((neuron_setup.SIM_DIR / "setPointers.hoc").read_text(), "setpointers")
+    assert chooser.count("insert extracellular\n") == 2 and "myelinate_axon" in chooser and chooser.endswith("}")
+    assert "e_extracellular(x)" in pointers and pointers.count("proc ") == 1
 
 
 def _fake(plv_out, rng, n=300, units=60):
