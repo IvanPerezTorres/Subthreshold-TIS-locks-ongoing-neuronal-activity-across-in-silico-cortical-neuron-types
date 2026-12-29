@@ -11,7 +11,7 @@ import neuron_setup                                                             
 import settings as S                                                                  # noqa: E402
 import analyse                                                                        # noqa: E402
 from network_inputs import connections, trains                                                # noqa: E402
-from postsynaptic import choose_inputs, stimulation_order                                                # noqa: E402
+from postsynaptic import COL, choose_inputs, read_map, stimulation_order                                                # noqa: E402
 from sample_size import spikes_needed                                                 # noqa: E402
 from spikes import beat_phase, input_times, plv, ppc                                  # noqa: E402
 from surrogate import Surrogate, fit, fit_locking, placeholder_model                  # noqa: E402
@@ -158,6 +158,22 @@ def test_sample_size_matches_simulation():
     n, rng = int(spikes_needed(0.1)), np.random.default_rng(0)
     r2 = np.abs(np.exp(1j * rng.vonmises(0, 0.2010, (4000, n))).mean(1)) ** 2
     assert np.mean(np.exp(-n * r2) < 0.05) == pytest.approx(0.8, abs=0.04)
+
+
+def test_receptor_shares_follow_the_blue_brain_files():
+    for cell_id in (16, 37, 42):                       # the id lists of synconf.txt come in two formats
+        m, seen = read_map(cell_id), set()
+        for side in "EI":
+            for name, rows in m[side].values():
+                seen |= {(side, name, r[COL["nmda"]], r[COL["gabab"]], r[COL["e_gabaa"]]) for r in rows}
+        assert {v for s, _, _, _, v in seen if s == "I"} == {-80.0}
+        assert {v for s, n, _, v, _ in seen if s == "I" and "BC" in n} <= {0.0}
+        if cell_id == 42:
+            assert {v for s, _, v, _, _ in seen if s == "E"} == {0.8}
+        else:
+            assert {v for s, n, v, _, _ in seen if n.startswith("L5_TTPC")} == {0.71}
+            assert {v for s, n, v, _, _ in seen if s == "E" and not n.startswith("L5_TTPC")} == {0.4}
+            assert any(v == 0.75 for _, _, _, v, _ in seen)
 
 
 def test_every_map_type_has_a_stand_in():

@@ -4,6 +4,8 @@ The map of a cell (cells/<name>/synapses/synapses.tsv) lists every contact: pres
 strength, delay and short-term dynamics. Excitatory neurons are added until there are n_inputs of them: an added
 neuron copies the contacts of a mapped one and puts them at other mapped excitatory places. Inhibition stays as
 mapped. No field and no baseline input reach this neuron."""
+import re
+
 import numpy as np
 
 import settings as S
@@ -11,8 +13,26 @@ from cell_list import cell_folder, cell_type
 from neuron_setup import SIM_DIR, build_cell
 from presynaptic import cut_axon, find_spikes
 
-COL = {"pre": 1, "mtype": 2, "list": 3, "sec": 4, "x": 5, "type": 6, "dep": 7, "fac": 8, "use": 9, "tau_d": 10, "delay": 11, "weight": 12}
+COL = {"pre": 1, "mtype": 2, "list": 3, "sec": 4, "x": 5, "type": 6, "dep": 7, "fac": 8, "use": 9, "tau_d": 10, "delay": 11, "weight": 12,
+       "nmda": 13, "gabab": 14, "e_gabaa": 15, "e_gabab": 16}                # 13 to 16 are added from synconf.txt
 SECTION_LISTS = ("soma", "dend", "apic", "axon")
+
+
+def receptor_settings(folder, n_contacts):
+    """NMDA share, GABAB share and the two GABA reversal potentials of every contact, from synapses/synconf.txt: a line
+    with the settings, then a line with the contacts they apply to. A later line overrides an earlier one."""
+    out = np.tile([0.4, 0.0, -80.0, -97.0], (n_contacts, 1))
+    column = {"NMDA_ratio": 0, "GABAB_ratio": 1, "e_GABAA": 2, "e_GABAB": 3}
+    fixed = {"Use": 1.0, "mg": 1.0}               # lines that change nothing
+    lines = (folder / "synconf.txt").read_text().splitlines()
+    for what, contacts in zip(lines[::2], lines[1::2]):
+        ids = np.array([int(x) for x in re.findall(r"(?<![\w.+-])\d+(?![\w.+])", contacts)], int)    # leaves out the end mark -1e+15
+        for name, value in re.findall(r"%s\.(\w+)\s*\*?=\s*(-?[\d.]+)", what):
+            if name in column:
+                out[ids, column[name]] = float(value)
+            elif fixed.get(name) != float(value):
+                raise ValueError(f"{folder / 'synconf.txt'}: setting not handled: {what}")
+    return out
 
 
 def read_map(cell_id):
@@ -20,10 +40,11 @@ def read_map(cell_id):
     folder = cell_folder(cell_id, SIM_DIR) / "synapses"
     names = dict(line.split()[:2] for line in (folder / "mtype_map.tsv").read_text().splitlines() if line.strip())
     out = {"E": {}, "I": {}}
-    for line in (folder / "synapses.tsv").read_text().splitlines()[1:]:
-        if not line.strip():
-            continue
+    lines = [x for x in (folder / "synapses.tsv").read_text().splitlines()[1:] if x.strip()]
+    receptors = receptor_settings(folder, len(lines))
+    for line in lines:
         row = np.array(line.split(), float)
+        row = np.concatenate((row, receptors[int(row[0])]))
         side = "E" if row[COL["type"]] >= 100 else "I"
         name = names[str(int(row[COL["mtype"]]))]
         out[side].setdefault(int(row[COL["pre"]]), (name, []))[1].append(row)
@@ -79,10 +100,11 @@ class PostsynapticCell:
         sec = self.sections[f"{kind}[{index}]"]
         if side == "E":
             s = h.ProbAMPANMDA_EMS(sec(x))
-            s.tau_d_AMPA, s.NMDA_ratio = r[COL["tau_d"]], 0.4
+            s.tau_d_AMPA, s.NMDA_ratio = r[COL["tau_d"]], r[COL["nmda"]]
         else:
             s = h.ProbGABAAB_EMS(sec(x))
-            s.tau_d_GABAA, s.e_GABAA, s.GABAB_ratio = r[COL["tau_d"]], -80, 0
+            s.tau_d_GABAA, s.GABAB_ratio = r[COL["tau_d"]], r[COL["gabab"]]
+            s.e_GABAA, s.e_GABAB = r[COL["e_gabaa"]], r[COL["e_gabab"]]
         s.Use, s.Dep, s.Fac = abs(r[COL["use"]]), abs(r[COL["dep"]]), abs(r[COL["fac"]])
         rng = h.Random()
         rng.Random123(1000 * self.cell_id + self.copy, 1000 * k + j, seed)

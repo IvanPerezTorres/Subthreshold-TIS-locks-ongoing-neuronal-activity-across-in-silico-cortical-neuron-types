@@ -74,6 +74,9 @@ Different here:
 - NEURON must load without its graphical interface. With a display, its window thread can crash a cell build or leave a
   wrong cell without an error. `neuron_setup.py` switches it off and compares every cell with `cell_reference.json`; a
   wrong cell stops the run. Scripts of your own should import `neuron_setup` before `neuron`.
+- The ten L5 pyramidal models have ten axons but only four dendritic trees: 37 to 40 share one, 17 to 20 share one, and 16
+  and 41 have their own. The postsynaptic axon is cut, so the 50 neurons differ mostly in their inputs. Results hold for
+  these models, not for L5 cells in general. Report them for each tree as well.
 - With connections, the statistical unit is the whole run, not the neuron.
 - `--placeholder` runs use made-up spike trains to test the code. The analysis prints a warning when it meets one.
 
