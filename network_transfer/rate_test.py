@@ -34,6 +34,7 @@ START_US = {16: 2.562e-3, 43: 1.492e-4}                   # strengths that gave 
 FACTORS = (1, 1.3, 1.7, 2.3, 3.2, 4.5, 7, 12)             # strengths tried in the rough step, relative to START_US
 SKIP_MS, SECONDS, ROUGH_SECONDS, ROUGH_DT_MS = 500.0, 10.0, 3.0, 0.025
 CROSS_MV = -20.0
+ATTEMPTS = 6                                              # on Windows, building a cell sometimes fails
 OUT = RESULTS / "rate_test"
 
 
@@ -112,10 +113,18 @@ class Runner:
             dt = ROUGH_DT_MS if orientation == "rough" else S.DT_MS
             job = json.dumps([cell, weight, orientation, seconds, dt, str(out)])
             low = {"creationflags": subprocess.BELOW_NORMAL_PRIORITY_CLASS} if os.name == "nt" else {}
-            r = subprocess.run([sys.executable, os.path.abspath(__file__), "--one", job], capture_output=True, text=True,
-                               stdin=subprocess.DEVNULL, env={**os.environ, "OMP_NUM_THREADS": "1"}, **low)
-            if r.returncode or not out.exists():
-                raise RuntimeError(f"cell {cell}, {orientation}, {weight:g} uS failed:\n{(r.stderr or r.stdout)[-1500:]}")
+            for attempt in range(1, ATTEMPTS + 1):        # a cell that is built wrongly is refused before the run starts
+                t0 = time.time()
+                r = subprocess.run([sys.executable, os.path.abspath(__file__), "--one", job], capture_output=True, text=True,
+                                   stdin=subprocess.DEVNULL, env={**os.environ, "OMP_NUM_THREADS": "1"}, **low)
+                if r.returncode == 0 and out.exists():
+                    return
+                text = f"cell {cell}, {orientation}, {weight:g} uS: attempt {attempt} failed after {time.time() - t0:.0f} s, exit code {r.returncode}"
+                with self.lock:
+                    print(text, flush=True)
+                    with open(self.folder / "failures.txt", "a", encoding="utf-8") as f:
+                        f.write(f"{text}\n{(r.stderr or r.stdout)[-1500:]}\n\n")
+            raise RuntimeError(f"{text}. See failures.txt")
 
 
 def next_strength(points, target):
@@ -176,7 +185,7 @@ def summary(run, chosen):
         out.writerows(rows)
     with zipfile.ZipFile(run.folder / "rate_test.zip", "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(run.folder.glob("*")):
-            if f.suffix in (".npz", ".csv", ".json") and not f.name.startswith("."):
+            if f.suffix in (".npz", ".csv", ".json", ".txt") and not f.name.startswith("."):
                 z.write(f, f.name)
     print(f"finished: {run.folder / 'summary.csv'} and rate_test.zip")
 
