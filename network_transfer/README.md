@@ -70,6 +70,9 @@ Different here:
 - **Output:** spike times only. `stimulate()` writes every voltage sample as text, which is too much here.
 
 ## Before trusting a result
+- In these models, spikes driven by the baseline synapse start about 660 to 830 µm out in the axon and travel back to the soma.
+  In real L5 pyramidal cells they start about 35 µm from the axon hillock (Palmer and Stuart 2006,
+  https://doi.org/10.1523/JNEUROSCI.4812-05.2006). The field acts mainly on the axon, so this can affect the locking.
 - With the Blue Brain connection probabilities, 50 neurons give each other only about 4 of 800 inputs. Step 5c may
   therefore show little; a larger network or a higher probability is a choice still to be made.
 - Inputs whose type is not simulated in the field borrow the locking of a type that is (`SURROGATE_TYPE`).
