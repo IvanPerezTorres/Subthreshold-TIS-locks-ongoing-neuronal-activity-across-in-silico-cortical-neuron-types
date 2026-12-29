@@ -49,6 +49,9 @@ a time limit: only what is missing is submitted. Results go to `results/network_
 
 `python sample_size.py` gives the spikes needed at each field, for gains that you assume.
 
+`python rate_test.py --cores 8` is a small test for one computer, not a step of the study: two cells at about 1, 5, 10 and 30 Hz,
+with 1 V/m at five orientations, recorded at the end of the axon.
+
 ## What comes from the first study
 Used unchanged from `simulation/`: cell models, myelinated axons, field coupling (`xtra`), field direction along the
 main axon, waveforms, 0.01 ms step, 34 °C, spike detection rule. HFS keeps the first study's amplitude (A√2), so it

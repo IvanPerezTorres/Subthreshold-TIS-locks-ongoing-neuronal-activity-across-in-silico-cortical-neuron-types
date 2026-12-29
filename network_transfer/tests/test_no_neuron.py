@@ -238,7 +238,7 @@ def test_basket_cells_are_added_after_the_cells_of_paper_1():
         assert cell_list.cell_type(c) in S.SYNAPSE_SITE
 
 
-@pytest.mark.parametrize("script", ["tune_presynaptic", "run_presynaptic", "tune_postsynaptic", "run_network", "analyse", "neuron_setup"])
+@pytest.mark.parametrize("script", ["tune_presynaptic", "run_presynaptic", "tune_postsynaptic", "run_network", "analyse", "neuron_setup", "rate_test"])
 def test_every_script_starts_on_its_own(script, tmp_path):
     r = subprocess.run([sys.executable, Path(neuron_setup.__file__).with_name(f"{script}.py"), "--help"], cwd=tmp_path, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-500:]
@@ -281,3 +281,22 @@ def test_field_currents_of_a_branched_cable():
     found = axial_currents(3, 4, [(0, 3, 1.0), (1, 3, 2.0), (3, 2, 4.0)], ve)
     assert np.allclose(found, (middle - ve) / r) and np.isclose(found.sum(), 0)
     assert np.allclose(axial_currents(3, 4, [(0, 3, 1.0), (1, 3, 2.0), (3, 2, 4.0)], np.ones(3)), 0)
+
+
+def test_rate_test_finds_the_strength_for_each_rate():
+    import rate_test as R
+
+    class Run:
+        quick, calls = False, 0
+
+        @staticmethod
+        def one(cell, w, orientation):
+            Run.calls += 1
+            return min(40.0, 1.1 * (w / 1e-3) ** 3)
+    rough = {1e-3 * f: min(38.0, 0.9 * f ** 3) for f in R.FACTORS}
+    for target in R.TARGETS_HZ:
+        Run.calls = 0
+        _, rate = R.baseline(Run, 16, target, rough)
+        assert R.close_enough(rate, target) and Run.calls <= 5
+    w, rate = R.baseline(type("Low", (), {"quick": False, "one": staticmethod(lambda *a: 12.0)}), 16, 30, {1e-3: 1.0, 2e-3: 12.0, 4e-3: 8.0})
+    assert (w, rate) == (2e-3, 12.0)                      # out of reach: the strength with the highest rate
