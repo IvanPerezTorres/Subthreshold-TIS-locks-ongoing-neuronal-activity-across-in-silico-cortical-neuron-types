@@ -16,8 +16,11 @@ def tuning_file(cell_id):
     return RESULTS / "tuning" / f"cell_{cell_id}.json"
 
 
-def pre_file(cell_id, copy, segment, condition, peak):
-    return RESULTS / "presynaptic" / condition_label(condition, peak) / f"cell_{cell_id}_copy_{copy}_seg_{segment}.npz"
+def pre_file(cell_id, copy, segment, condition, peak, angle=0.0, turn=0.0):
+    """Runs with the field turned away from the axon are kept apart, so that the surrogate never reads them."""
+    label = condition_label(condition, peak)
+    folder = RESULTS / "orientations" / f"{label}_angle_{angle:g}_turn_{turn:g}" if angle else RESULTS / "presynaptic" / label
+    return folder / f"cell_{cell_id}_copy_{copy}_seg_{segment}.npz"
 
 
 def post_tuning_file(cell_id, n_inputs):

@@ -258,3 +258,16 @@ def test_only_the_added_basket_cells_get_a_holding_current():
     from cell_list import EXTRA_CELLS, holding_current_nA
     assert all(holding_current_nA(c) == 0 for c in range(1, 42))
     assert all(-0.07 < holding_current_nA(c) < -0.03 for c in EXTRA_CELLS)
+
+
+def test_field_can_point_at_any_angle_to_the_axon():
+    from common import pre_file
+    from presynaptic import axon_dir_in_model_frame, field_direction
+    axon = axon_dir_in_model_frame([0.3, -0.9, 0.4])
+    for angle in (0, 45, 90, 135, 180):
+        for turn in (0, 90, 200):
+            f = field_direction(axon, angle, turn)
+            assert np.isclose(np.linalg.norm(f), 1) and np.isclose(f @ axon, np.cos(np.radians(angle)))
+    assert np.isclose(field_direction(axon, 90, 0) @ field_direction(axon, 90, 90), 0)
+    assert pre_file(16, 0, 0, "TIS", 1.0).parent.parent.name == "presynaptic"
+    assert pre_file(16, 0, 0, "TIS", 1.0, 90, 0).parent.parent.name == "orientations"

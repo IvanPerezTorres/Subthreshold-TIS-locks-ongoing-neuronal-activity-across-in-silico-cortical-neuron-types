@@ -34,6 +34,17 @@ def axon_dir_in_model_frame(v):
     return out / np.linalg.norm(out)
 
 
+def field_direction(axon, angle_deg, turn_deg=0.0):
+    """Unit vector at angle_deg from the unit vector axon, turned by turn_deg around it. Angles a and 180 - a with the
+    opposite turn give the same TIS up to its sign, so angles 0 to 90 with all turns cover every direction."""
+    axon = np.asarray(axon, float)
+    side = np.eye(3)[np.argmin(np.abs(axon))]              # turn 0: the coordinate axis farthest from the axon
+    side = side - (side @ axon) * axon
+    side /= np.linalg.norm(side)
+    a, b = np.radians([angle_deg, turn_deg])
+    return np.cos(a) * axon + np.sin(a) * (np.cos(b) * side + np.sin(b) * np.cross(axon, side))
+
+
 def waveform(condition, amp, total_ms):
     """Stimulus (V/m) and its time axis (ms). amp = amplitude of ONE TIS carrier; the TIS peak is 2 x amp."""
     n = int(total_ms * S.SAMPLING_RATE_HZ * 1e-3)
@@ -64,16 +75,16 @@ def cut_axon(h, soma, beyond_um):
 class PresynapticCell:
     """Build once, then call run() as often as needed; run() always starts from the same initial state."""
 
-    def __init__(self, cell_id, dt=S.DT_MS, field=True, verbose=False):
+    def __init__(self, cell_id, dt=S.DT_MS, field=True, verbose=False, angle_deg=0.0, turn_deg=0.0):
         """field=False: the same cell without the parts that only the field needs. It gives the same voltages 5 to 7
-        times faster, for tuning."""
+        times faster, for tuning. angle_deg and turn_deg point the field away from the main axon (field_direction)."""
         self.cell_id, self.type, self.dt, self.field = cell_id, cell_type(cell_id), dt, field
         self.h, self.sim = build_cell(cell_id, dt, S.TEMP_C, verbose, field=field)
         self.soma = self.sim.cell._get_soma_section()
         with contextlib.nullcontext() if verbose else contextlib.redirect_stdout(io.StringIO()):
             if field:
                 from elec_field import UniformField
-                self._apply_field_direction(UniformField)
+                self._apply_field_direction(UniformField, angle_deg, turn_deg)
             self.axon_sec, self.axon_x, self.axon_um = self.sim.cell._find_midpoint_axon()
         self._add_synapse()
         self.holding_nA = holding_current_nA(cell_id)
@@ -81,10 +92,12 @@ class PresynapticCell:
             self.holding = self.h.IClamp(self.soma(0.5))
             self.holding.delay, self.holding.dur, self.holding.amp = 0, 1e9, self.holding_nA
 
-    def _apply_field_direction(self, UniformField):
-        """Field parallel to the main axon, as in paper 1."""
+    def _apply_field_direction(self, UniformField, angle_deg, turn_deg):
+        """Field parallel to the main axon, as in paper 1, unless an angle is given."""
         self.axon_dir = np.asarray(self.sim.cell._get_reference_loc()[0], float)
         self.field_vec = axon_dir_in_model_frame(self.axon_dir)
+        if angle_deg:
+            self.field_vec = field_direction(self.field_vec, angle_deg, turn_deg)
         self.sim._reset_elec_field(UniformField(unit_vec=self.field_vec))
         self.sim._set_xtra_param(angle=np.array([0, 0]), pos_neuron=np.array([0, 0, 0]))
 

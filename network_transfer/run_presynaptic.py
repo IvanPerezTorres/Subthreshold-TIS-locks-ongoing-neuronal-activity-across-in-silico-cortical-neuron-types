@@ -2,7 +2,8 @@
 
 python run_presynaptic.py --cell 6 --copy 0 --segment 0 --condition TIS --peak 10
 A copy is one neuron of the population (its own input), a segment is one stretch of its recording.
---peak is the peak of the TIS envelope in V/m; HFS at the same --peak has the same RMS field as TIS."""
+--peak is the peak of the TIS envelope in V/m; HFS at the same --peak has the same RMS field as TIS.
+With --angle the field is turned away from the main axon; those runs go to orientations/ and the surrogate ignores them."""
 import argparse
 import json
 import time
@@ -23,15 +24,17 @@ def main():
     p.add_argument("--seconds", type=float, default=S.SEGMENT_S)
     p.add_argument("--dt", type=float, default=S.DT_MS)
     p.add_argument("--weight", type=float, help="skip the tuning file and use this weight (uS)")
+    p.add_argument("--angle", type=float, default=0.0, help="degrees between the field and the main axon")
+    p.add_argument("--turn", type=float, default=0.0, help="degrees around the main axon, with --angle")
     a = p.parse_args()
     if (a.condition == "baseline") != (a.peak == 0):
         p.error("baseline goes with --peak 0, TIS and HFS with a positive --peak")
-    out = pre_file(a.cell, a.copy, a.segment, a.condition, a.peak)
+    out = pre_file(a.cell, a.copy, a.segment, a.condition, a.peak, a.angle, a.turn)
     if out.exists():
         return print(f"exists: {out}")
     weight = a.weight if a.weight is not None else json.loads(tuning_file(a.cell).read_text())["weight_uS"]
     ms = a.seconds * 1000
-    cell = PresynapticCell(a.cell, dt=a.dt)
+    cell = PresynapticCell(a.cell, dt=a.dt, angle_deg=a.angle, turn_deg=a.turn)
     inputs = input_times(S.INPUT_RATE_HZ, ms, a.cell, a.copy, a.segment)
     angle, unit = cell.field_angle_deg()
     t0 = time.process_time()
@@ -43,6 +46,7 @@ def main():
         "cell_id": a.cell, "cell_type": cell.type, "copy": a.copy, "segment": a.segment, "condition": a.condition,
         "tis_peak_V_per_m": a.peak, "amp_per_carrier_V_per_m": a.peak / 2, "weight_uS": weight,
         "input_rate_hz": S.INPUT_RATE_HZ, "synapse": cell.site, "field_axon_angle_deg": angle,
+        "asked_angle_deg": a.angle, "asked_turn_deg": a.turn,
         "field_per_unit_amp": unit, "seconds": a.seconds, "discard_ms": S.DISCARD_MS, "dt_ms": a.dt,
         "axon_spikes": len(r["axon_spikes_ms"]), "vm_median_mV": r["vm_median_mV"], "computing_s": took},
         spikes_ms=since)            # ms since the field started, so beat phase = 2 pi 20 t

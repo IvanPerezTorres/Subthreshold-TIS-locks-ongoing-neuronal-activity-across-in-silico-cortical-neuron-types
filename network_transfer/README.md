@@ -56,6 +56,9 @@ Five L5 basket cells are added in `cells/` (ids 42 to 46) from the Blue Brain op
 `cells/README.md`. The first study's cell list does not change. The basket cells get a small constant current, because they
 otherwise fire without any input. Stimulated basket inputs are not yet used in step 5.
 
+The field follows each cell's main axon, as in the first study. For another direction, add `--angle` (degrees from the axon) and
+`--turn` (degrees around it) to `run_presynaptic.py`. Those runs are saved in `orientations/` and the later steps ignore them.
+
 Two controls run at 10 V/m with all inputs stimulated: `HFS` (no beat) and `SHIFTED` (TIS with a random delay for each
 input, so every input is locked but they share no phase).
 
