@@ -1,9 +1,10 @@
 """Loading NEURON and building a cell, with a check that the cell was built correctly.
 
 Importing this module switches NEURON's graphical interface off, so it must come before any import of neuron. The cell
-model of paper 1 imports neuron.gui, which starts a background thread that processes window events. With a display
-(Windows, a Linux desktop, ssh -X) that thread runs while the hoc files build the cell: builds crash, hang, or finish with
-a wrong cell and no error. So every build is also compared with cell_reference.json.
+model of paper 1 imports neuron.gui, which starts a background thread that processes window events. That thread runs while
+the hoc files build the cell: builds crash, hang, or finish with a wrong cell and no error. The -nogui option is enough on
+Linux, but on Windows the thread still did this in 14 of 42 runs. So the thread is never started (no_window_thread), and
+every build is also compared with cell_reference.json.
 
     python neuron_setup.py --check 16 37      build these cells and compare (no number: all cells)
     python neuron_setup.py --write            make cell_reference.json again, after a change to the cell models"""
@@ -15,6 +16,7 @@ import math
 import os
 import subprocess
 import sys
+import types
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -35,6 +37,15 @@ def no_gui():
 
 
 no_gui()
+
+
+def no_window_thread():
+    """Put an empty module in the place of neuron.gui, so that paper 1's 'from neuron import h, gui, rxd' starts no thread."""
+    import neuron
+    loaded = sys.modules.get("neuron.gui")
+    if hasattr(loaded, "timer"):
+        loaded.timer.stop()                   # someone imported the real one before
+    neuron.gui = sys.modules["neuron.gui"] = types.ModuleType("neuron.gui", "Empty on purpose: see neuron_setup.py")
 
 
 def fingerprint(h):
@@ -137,6 +148,7 @@ def build_cell(cell_id, dt, temp, verbose=False, check=True, field=True):
     matplotlib.use("Agg")
     with contextlib.nullcontext() if verbose else contextlib.redirect_stdout(io.StringIO()):
         from neuron import h
+        no_window_thread()
         from Neuron_model_metrics_complete_axon import NeuronSim_myelin
         if cell_id > 41 or not field:
             _load_hoc(h)

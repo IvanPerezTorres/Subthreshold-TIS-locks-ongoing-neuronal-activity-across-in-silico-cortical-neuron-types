@@ -15,6 +15,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import zipfile
@@ -34,7 +35,8 @@ START_US = {16: 2.562e-3, 43: 1.492e-4}                   # strengths that gave 
 FACTORS = (1, 1.3, 1.7, 2.3, 3.2, 4.5, 7, 12)             # strengths tried in the rough step, relative to START_US
 SKIP_MS, SECONDS, ROUGH_SECONDS, ROUGH_DT_MS = 500.0, 10.0, 3.0, 0.025
 CROSS_MV = -20.0
-ATTEMPTS = 6                                              # on Windows, building a cell sometimes fails
+ATTEMPTS = 6                                              # a run that crashes or hangs is repeated
+BUILD_LIMIT_S, RUN_LIMIT_S = 300, 600                     # the second is per simulated second
 OUT = RESULTS / "rate_test"
 
 
@@ -51,6 +53,7 @@ def simulate(cell_id, weight, orientation, seconds, dt, out):
     rough = orientation == "rough"
     angle, turn = ORIENTATIONS.get(orientation, (0, 0))
     c = PresynapticCell(cell_id, dt=dt, field=not rough, angle_deg=angle, turn_deg=turn, fast_field=True)
+    print("BUILT", flush=True)
     h = c.h
     h.distance(0, c.soma(0.5))
     main = list(h.main_ax_list)[-1]                       # last section of the main axon
@@ -114,17 +117,45 @@ class Runner:
             job = json.dumps([cell, weight, orientation, seconds, dt, str(out)])
             low = {"creationflags": subprocess.BELOW_NORMAL_PRIORITY_CLASS} if os.name == "nt" else {}
             for attempt in range(1, ATTEMPTS + 1):        # a cell that is built wrongly is refused before the run starts
-                t0 = time.time()
-                r = subprocess.run([sys.executable, os.path.abspath(__file__), "--one", job], capture_output=True, text=True,
-                                   stdin=subprocess.DEVNULL, env={**os.environ, "OMP_NUM_THREADS": "1"}, **low)
-                if r.returncode == 0 and out.exists():
+                problem = run_with_limits([sys.executable, os.path.abspath(__file__), "--one", job], seconds, **low)
+                if problem is None and out.exists():
                     return
-                text = f"cell {cell}, {orientation}, {weight:g} uS: attempt {attempt} failed after {time.time() - t0:.0f} s, exit code {r.returncode}"
+                text = f"cell {cell}, {orientation}, {weight:g} uS: attempt {attempt} failed"
                 with self.lock:
                     print(text, flush=True)
                     with open(self.folder / "failures.txt", "a", encoding="utf-8") as f:
-                        f.write(f"{text}\n{(r.stderr or r.stdout)[-1500:]}\n\n")
+                        f.write(f"{text}: {problem}\n\n")
             raise RuntimeError(f"{text}. See failures.txt")
+
+
+def run_with_limits(command, seconds, **options):
+    """Run a process; None if it went well, else what went wrong. A process that hangs is stopped: it has BUILD_LIMIT_S until
+    it prints BUILT, then RUN_LIMIT_S per simulated second (about 5 to 10 times what a run needs)."""
+    t0, stopped = time.time(), []
+    with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as err:
+        p = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=err, stdin=subprocess.DEVNULL, text=True, encoding="utf-8",
+                             errors="replace", env={**os.environ, "OMP_NUM_THREADS": "1"}, **options)
+
+        def limit(after_s, what):
+            def stop():
+                stopped.append(what)
+                p.kill()
+            timer = threading.Timer(after_s, stop)
+            timer.daemon = True
+            timer.start()
+            return timer
+        timer = limit(BUILD_LIMIT_S, "building the cell")
+        for line in p.stdout:
+            if line.strip() == "BUILT":
+                timer.cancel()
+                timer = limit(RUN_LIMIT_S * (seconds + SKIP_MS / 1000), "running")
+        code = p.wait()
+        timer.cancel()
+        if code == 0:
+            return None
+        err.seek(0)
+        return (f"{'stopped, it took too long: ' + stopped[0] if stopped else f'exit code {code}'}, after {time.time() - t0:.0f} s\n"
+                + err.read()[-1500:])
 
 
 def next_strength(points, target):

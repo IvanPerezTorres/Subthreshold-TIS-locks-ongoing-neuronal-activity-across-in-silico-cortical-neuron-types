@@ -8,7 +8,8 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path[:0] = [str(Path(__file__).resolve().parents[1])]
+CODE = str(Path(__file__).resolve().parents[1])
+sys.path[:0] = [CODE]
 import settings as S                                                                  # noqa: E402
 from presynaptic import PresynapticCell, find_spikes, waveform                        # noqa: E402
 from spikes import input_times                                                        # noqa: E402
@@ -42,8 +43,8 @@ def repeat():
 def nofield():
     """The faster cell without 'extracellular' gives the same voltages. NEURON holds one cell, so each has its own process."""
     def run(field):
-        code = (f"import sys; sys.path[:0] = {sys.path[:1]!r}\nfrom presynaptic import PresynapticCell\nimport numpy as np\n"
-                f"r = PresynapticCell({CELL}, dt=0.025, field={field}).run(2e-3, np.arange(10., 60., 5.), total_ms=80, trace=True)\n"
+        code = (f"import sys; sys.path[:0] = [{CODE!r}]\nfrom presynaptic import PresynapticCell\nimport numpy as np\n"
+                f"r = PresynapticCell({CELL}, dt=0.025, field={field}, fast_field=False).run(2e-3, np.arange(10., 60., 5.), total_ms=80, trace=True)\n"
                 f"np.save({str(Path(folder) / str(field))!r}, r['v'])")
         subprocess.run([sys.executable, "-c", code], check=True, stdout=subprocess.DEVNULL)
         return np.load(Path(folder) / f"{field}.npy")
@@ -58,7 +59,7 @@ def fastfield():
     voltages compared at the soma and at every 7th segment, for the field along the axon and at an angle."""
     def run(cell, angle, fast):
         out = str(Path(folder) / f"{cell}_{angle}_{fast}.npy")
-        code = (f"import sys; sys.path[:0] = {sys.path[:1]!r}\nfrom presynaptic import PresynapticCell\nimport numpy as np\n"
+        code = (f"import sys; sys.path[:0] = [{CODE!r}]\nfrom presynaptic import PresynapticCell\nimport numpy as np\n"
                 f"c = PresynapticCell({cell}, angle_deg={angle}, turn_deg=30, fast_field={fast})\n"
                 "rec = [c.h.Vector().record(s._ref_v, 0.1) for s in [s for sec in c.h.allsec() for s in sec][::7]]\n"
                 "r = c.run(5e-3, [5., 6., 7., 8.], 'TIS', amp=20.0, total_ms=25.0)\n"

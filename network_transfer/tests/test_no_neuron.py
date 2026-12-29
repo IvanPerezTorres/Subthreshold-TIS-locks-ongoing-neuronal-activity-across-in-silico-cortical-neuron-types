@@ -300,3 +300,16 @@ def test_rate_test_finds_the_strength_for_each_rate():
         assert R.close_enough(rate, target) and Run.calls <= 5
     w, rate = R.baseline(type("Low", (), {"quick": False, "one": staticmethod(lambda *a: 12.0)}), 16, 30, {1e-3: 1.0, 2e-3: 12.0, 4e-3: 8.0})
     assert (w, rate) == (2e-3, 12.0)                      # out of reach: the strength with the highest rate
+
+
+def test_a_run_that_hangs_is_stopped(monkeypatch):
+    import rate_test as R
+    monkeypatch.setattr(R, "BUILD_LIMIT_S", 1.5)
+    monkeypatch.setattr(R, "RUN_LIMIT_S", 1.0)
+    monkeypatch.setattr(R, "SKIP_MS", 0.0)
+    built = "print('BUILT', flush=True); "
+    assert R.run_with_limits([sys.executable, "-c", built + "print(1)"], 5) is None
+    assert "building" in R.run_with_limits([sys.executable, "-c", "import time; time.sleep(30)"], 5)
+    assert "running" in R.run_with_limits([sys.executable, "-c", built + "import time; time.sleep(30)"], 1)
+    assert R.run_with_limits([sys.executable, "-c", built + "import time; time.sleep(2)"], 5) is None
+    assert "exit code 3" in R.run_with_limits([sys.executable, "-c", "import sys; sys.exit(3)"], 5)
