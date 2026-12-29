@@ -68,7 +68,7 @@ def main():
             raise SystemExit(f"cell {a.cell} fires at {n / s:.1f} Hz without any input, so one excitatory synapse cannot "
                              f"bring it to {target} Hz")
         rough, _ = find_strength(lambda w: [n / s for n, s, _ in ask(pool, "short_axon", [(x, a.rough_seconds, 1, 0) for x in w])],
-                                 2 * target, 1e-4, 1e-2, rounds=0, points=max(a.cores, 3))
+                                 2 * target, 1e-4, 1e-2, rounds=0, points=max(a.cores, 3), width=2)
         ask(pool, "short_axon", [(rough * f, a.fit_seconds, 1, 1) for f in np.geomspace(0.5, 2.0, max(a.cores, 4))])
         use = [r for r in log if 0 < r["strength_uS"] <= 4 * rough]
         A, K = fit_curve([r["strength_uS"] for r in use], [r["spikes"] for r in use], [r["seconds"] for r in use])

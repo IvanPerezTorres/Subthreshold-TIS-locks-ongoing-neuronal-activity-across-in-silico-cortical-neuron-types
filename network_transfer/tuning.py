@@ -2,10 +2,11 @@
 import numpy as np
 
 
-def find_strength(rates_of, target, lo, hi, rounds=4, points=4, limits=(1e-7, 1e3), tol=0.15):
+def find_strength(rates_of, target, lo, hi, rounds=4, points=4, limits=(1e-7, 1e3), tol=0.15, width=np.inf):
     """rates_of(list of strengths) -> list of rates (Hz). Searches on a log scale, several points per round so
     that they can run in parallel. Takes the FIRST upward crossing of the target, since a rate can fall again
-    when strong input blocks spiking. Returns (strength, history)."""
+    when strong input blocks spiking. It goes on until the two strengths around the target differ by no more than
+    the factor width. Returns (strength, history)."""
     seen = {}
 
     def ask(xs):
@@ -30,7 +31,7 @@ def find_strength(rates_of, target, lo, hi, rounds=4, points=4, limits=(1e-7, 1e
         else:
             a, b = xs[up - 1], xs[up]
             done += 1
-            if done > rounds or b / a < 1.02 or abs(seen[b] - target) <= tol * target / 3:
+            if b / a <= width and (done > rounds or b / a < 1.02 or abs(seen[b] - target) <= tol * target / 3):
                 break
             ask(list(np.geomspace(a, b, points + 2)[1:-1]))
         if len(seen) > 60:

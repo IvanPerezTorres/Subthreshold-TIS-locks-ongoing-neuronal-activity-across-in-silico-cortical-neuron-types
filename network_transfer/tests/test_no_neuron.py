@@ -236,3 +236,13 @@ def test_basket_cells_are_added_after_the_cells_of_paper_1():
 def test_every_script_starts_on_its_own(script, tmp_path):
     r = subprocess.run([sys.executable, Path(neuron_setup.__file__).with_name(f"{script}.py"), "--help"], cwd=tmp_path, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-500:]
+
+
+@pytest.mark.parametrize("points", [3, 4, 8])
+def test_rough_search_ends_close_to_the_first_spikes(points):
+    """A fast-spiking cell goes from silent to a high rate within a small range. The longer runs are done at 0.5 to 2
+    times the rough strength, so that range has to reach strengths that make the cell fire."""
+    def rates(ws):
+        return [0.0 if w < 4e-4 else 60.0 * (1 - 4e-4 / w) + 3 for w in ws]
+    rough, _ = find_strength(rates, 2.0, 1e-4, 1e-2, rounds=0, points=points, width=2)
+    assert rates([2 * rough])[0] > 0 and rates([0.5 * rough])[0] == 0
