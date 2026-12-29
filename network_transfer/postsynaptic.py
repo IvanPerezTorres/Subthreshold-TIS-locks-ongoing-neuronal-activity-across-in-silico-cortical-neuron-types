@@ -7,9 +7,9 @@ mapped. No field and no baseline input reach this neuron."""
 import numpy as np
 
 import settings as S
+from cell_list import cell_folder, cell_type
 from neuron_setup import SIM_DIR, build_cell
 from presynaptic import cut_axon, find_spikes
-from config import cell_name, cell_type
 
 COL = {"pre": 1, "mtype": 2, "list": 3, "sec": 4, "x": 5, "type": 6, "dep": 7, "fac": 8, "use": 9, "tau_d": 10, "delay": 11, "weight": 12}
 SECTION_LISTS = ("soma", "dend", "apic", "axon")
@@ -17,7 +17,7 @@ SECTION_LISTS = ("soma", "dend", "apic", "axon")
 
 def read_map(cell_id):
     """{'E': {presynaptic id: (type name, contact rows)}, 'I': {...}}"""
-    folder = SIM_DIR / "cells" / cell_name(cell_id) / "synapses"
+    folder = cell_folder(cell_id, SIM_DIR) / "synapses"
     names = dict(line.split()[:2] for line in (folder / "mtype_map.tsv").read_text().splitlines() if line.strip())
     out = {"E": {}, "I": {}}
     for line in (folder / "synapses.tsv").read_text().splitlines()[1:]:

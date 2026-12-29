@@ -1,6 +1,7 @@
 """Write the task list of one stage: one command per line, finished ones left out.
 
-python make_tasks.py STAGE > tasks.txt     stages: tune, presynaptic, tune_post, network, larger, connected"""
+python make_tasks.py STAGE > tasks.txt     stages: tune, presynaptic, tune_post, network, larger, connected,
+tune_baskets, presynaptic_baskets"""
 import sys
 
 import settings as S
@@ -9,15 +10,15 @@ from common import net_file, network_cells, post_tuning_file, pre_file, tuning_f
 CORES = "${SLURM_CPUS_PER_TASK:-1}"
 
 
-def _tune():
-    for c in S.PRESYNAPTIC_CELLS:
+def _tune(cells):
+    for c in cells:
         if not tuning_file(c).exists():
             yield f"tune_presynaptic.py --cell {c} --cores {CORES}"
 
 
-def _presynaptic():
+def _presynaptic(cells):
     for (cond, e), copies in S.PRE_COPIES.items():
-        for c in S.PRESYNAPTIC_CELLS:
+        for c in cells:
             for k in range(copies):
                 if not pre_file(c, k, 0, cond, e).exists():
                     yield f"run_presynaptic.py --cell {c} --copy {k} --condition {cond} --peak {e:g}"
@@ -48,7 +49,9 @@ def _runs(connected, inputs, stims, controls):
 
 
 STAGES = {
-    "tune": _tune, "presynaptic": _presynaptic, "tune_post": _tune_post,
+    "tune": lambda: _tune(S.PRESYNAPTIC_CELLS), "presynaptic": lambda: _presynaptic(S.PRESYNAPTIC_CELLS),
+    "tune_baskets": lambda: _tune(S.BASKET_CELLS), "presynaptic_baskets": lambda: _presynaptic(S.BASKET_CELLS),
+    "tune_post": _tune_post,
     "network": lambda: _runs(False, S.N_INPUTS, S.N_STIMULATED, CONTROLS),
     "larger": lambda: (x for n in S.LARGER_TOTALS for x in _runs(False, n, [n], [])),
     "connected": lambda: _runs(True, S.N_INPUTS, S.N_STIMULATED, CONTROLS),

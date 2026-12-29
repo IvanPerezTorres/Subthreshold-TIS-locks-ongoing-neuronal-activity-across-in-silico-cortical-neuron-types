@@ -3,7 +3,7 @@ import numpy as np
 
 import settings as S
 from postsynaptic import stimulation_order
-from config import cell_name
+from cell_list import cell_name
 from spikes import beat_phase
 
 

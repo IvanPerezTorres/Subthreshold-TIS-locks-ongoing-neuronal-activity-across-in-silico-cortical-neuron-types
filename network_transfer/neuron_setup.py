@@ -80,8 +80,20 @@ def check_build(cell_id, found):
         raise RuntimeError(f"cell {cell_id} was built wrongly, nothing was simulated. " + "; ".join(wrong[:5]))
 
 
+def _add_extra_cells(h):
+    """Append the cells of this study to paper 1's list, so that cell_chooser() finds them. Its files stay unchanged."""
+    from cell_list import EXTRA_CELLS, cell_folder
+    for f in ("stdrun", "nrngui", "import3d", "interpCoordinates", "setPointers", "cellChooser_myelin"):
+        h.load_file(f"{f}.hoc")               # same order as NeuronSim_myelin, which then finds them loaded
+    for cell_id in sorted(EXTRA_CELLS):       # cell_chooser() looks in simulation/cells/<name>
+        path = os.path.relpath(cell_folder(cell_id, SIM_DIR), SIM_DIR / "cells").replace(os.sep, "/")
+        h.cell_names.append(h.String(path))
+        if int(h.cell_names.count()) != cell_id:
+            raise RuntimeError(f"cell {cell_id} would become number {int(h.cell_names.count())}")
+
+
 def build_cell(cell_id, dt, temp, verbose=False, check=True):
-    """(h, NeuronSim_myelin) for a cell of paper 1, checked. Stops if the cell is not the expected one."""
+    """(h, NeuronSim_myelin) for a cell of paper 1 or of cells/, checked. Stops if the cell is not the expected one."""
     if not any((SIM_DIR / d).exists() for d in ("x86_64", "arm64", "nrnmech.dll")):
         raise SystemExit(f"Compile the mechanisms in {SIM_DIR} first. network_transfer/README.md gives the commands.")
     os.chdir(SIM_DIR)                         # the hoc files load each other by relative path
@@ -91,6 +103,8 @@ def build_cell(cell_id, dt, temp, verbose=False, check=True):
     with contextlib.nullcontext() if verbose else contextlib.redirect_stdout(io.StringIO()):
         from neuron import h
         from Neuron_model_metrics_complete_axon import NeuronSim_myelin
+        if cell_id > 41:
+            _add_extra_cells(h)
         sim = NeuronSim_myelin(human_or_mice=1, cell_id=cell_id, temp=temp, dt=dt, myelin=True)
     if check:
         check_build(cell_id, fingerprint(h))
@@ -100,7 +114,7 @@ def build_cell(cell_id, dt, temp, verbose=False, check=True):
 def main():
     sys.path.insert(0, str(ROOT))
     import settings as S
-    from config import CELL_NAMES
+    from cell_list import ALL_CELLS
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--check", type=int, nargs="*")
     p.add_argument("--write", action="store_true")
@@ -114,7 +128,7 @@ def main():
     if not a.write and a.check is None:
         p.error("give --check or --write")
     from concurrent.futures import ThreadPoolExecutor
-    cells = a.check or range(1, len(CELL_NAMES) + 1)
+    cells = a.check or ALL_CELLS
 
     def one(c):                               # a process of its own for every cell
         r = subprocess.run([sys.executable, __file__, "--one", str(c)], capture_output=True, text=True)

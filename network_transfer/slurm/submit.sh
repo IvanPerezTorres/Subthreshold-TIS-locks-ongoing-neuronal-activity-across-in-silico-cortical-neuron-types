@@ -1,6 +1,6 @@
 #!/bin/bash
 # Submit one stage: bash slurm/submit.sh STAGE [--dry-run]
-# Stages, in order: tune, presynaptic, tune_post, network, larger, connected. Run a stage again to redo only what is missing.
+# Stages, in order: tune, presynaptic, tune_post, network, larger, connected. For the basket cells: tune_baskets, presynaptic_baskets. Run a stage again to redo only what is missing.
 set -euo pipefail
 stage=${1:?give a stage}; dry=${2:-}
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); code=$(dirname "$here")
@@ -14,7 +14,7 @@ if [ "$n" -eq 0 ]; then echo "$stage: nothing left to do"; exit 0; fi
 
 per_job=1; cpus=1; ntasks=1
 case $stage in
-    tune|tune_post) cpus=$TUNE_CORES ;;
+    tune|tune_baskets|tune_post) cpus=$TUNE_CORES ;;
     network|larger) per_job=$NETWORK_TASKS_PER_JOB ;;
     connected) ntasks=$(cd "$code" && python -c "import settings as S; print(sum(n for _, n in S.NETWORK))") ;;
 esac

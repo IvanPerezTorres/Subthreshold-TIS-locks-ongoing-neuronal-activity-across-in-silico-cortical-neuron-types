@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parents[2])]
+import cell_list                                                                      # noqa: E402
 import neuron_setup                                                                   # noqa: E402
 import settings as S                                                                  # noqa: E402
 import analyse                                                                        # noqa: E402
@@ -196,8 +197,19 @@ def test_no_file_imports_neuron_before_the_option_is_set():
 
 def test_wrong_cell_stops_the_run():
     good = neuron_setup.json.loads(neuron_setup.REFERENCE.read_text())
-    assert set(good) == {str(i) for i in range(1, 42)}
+    assert set(good) == {str(i) for i in cell_list.ALL_CELLS}
     neuron_setup.check_build(37, good["37"])
     for change in ({"segments": 8622}, {"area_um2": good["37"]["area_um2"] * 1.001}, {"mechanisms": {}}):
         with pytest.raises(RuntimeError, match="built wrongly"):
             neuron_setup.check_build(37, {**good["37"], **change})
+
+
+def test_basket_cells_are_added_after_the_cells_of_paper_1():
+    assert cell_list.ALL_CELLS == list(range(1, 47)) and S.BASKET_CELLS == list(cell_list.EXTRA_CELLS)
+    assert cell_list.cell_name(41) == "L5_TTPC1_cADpyr232_5" and cell_list.cell_type(44) == "L5 NBC"
+    assert {p.name for p in cell_list.EXTRA_DIR.iterdir() if p.is_dir()} == {n for n, _ in cell_list.EXTRA_CELLS.values()}
+    for c in S.BASKET_CELLS:
+        folder = cell_list.cell_folder(c, neuron_setup.SIM_DIR)
+        assert "CC-BY-NC-SA" in (folder / "LICENSE").read_text()
+        assert not [x for x in (folder / "template.hoc").read_text().splitlines() if x.strip().startswith("replace_axon()")]
+        assert cell_list.cell_type(c) in S.SYNAPSE_SITE

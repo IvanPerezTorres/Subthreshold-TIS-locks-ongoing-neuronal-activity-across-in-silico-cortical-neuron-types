@@ -12,6 +12,7 @@ time limit).
 |---|---|---|
 | 1 | `slurm/submit.sh tune` | Strength of one synapse per cell model for 1 Hz, mostly on a cell with a short axon |
 | 2 | `slurm/submit.sh presynaptic` | Detailed neurons with full axons in the field; saves spike times |
+| 1b, 2b | `slurm/submit.sh tune_baskets`, `presynaptic_baskets` | Optional: the same two steps for the L5 basket cells |
 | 3 | `python surrogate.py fit` | Fits rate, interval regularity and locking against field, with uncertainty |
 | 4 | `slurm/submit.sh tune_post` | Excitatory strength that keeps each postsynaptic cell at 1 Hz, for each number of inputs |
 | 5a | `slurm/submit.sh network` | Main experiment: more and more of a fixed number of inputs stimulated, no connections |
@@ -38,7 +39,7 @@ Windows (PowerShell), where `nrnivmodl` has no `-incflags`:
     Remove-Item Env:MAKEFLAGS
     cd ..
 
-Then check that all 41 cells are built correctly (a few minutes): `cd network_transfer`, then
+Then check that all 46 cells are built correctly (a few minutes): `cd network_transfer`, then
 `python neuron_setup.py --check`.
 
 Add `--dry-run` after a stage to see the jobs without submitting. Run a stage again after a failure or
@@ -50,6 +51,9 @@ a time limit: only what is missing is submitted. Results go to `results/network_
 Used unchanged from `simulation/`: cell models, myelinated axons, field coupling (`xtra`), field direction along the
 main axon, waveforms, 0.01 ms step, 34 °C, spike detection rule. HFS keeps the first study's amplitude (A√2), so it
 has the same RMS field as TIS.
+
+Five L5 basket cells are added in `cells/` (ids 42 to 46) from the Blue Brain open data, under a CC BY-NC-SA 4.0 license; see
+`cells/README.md`. The first study's cell list does not change. Stimulated basket inputs are not yet used in step 5.
 
 Two controls run at 10 V/m with all inputs stimulated: `HFS` (no beat) and `SHIFTED` (TIS with a random delay for each
 input, so every input is locked but they share no phase).

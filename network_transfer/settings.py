@@ -20,6 +20,8 @@ SYNAPSE_SITE = {
     "L5 TTPC1":    (46.6, "apic"),   # assumed equal to L5 TTPC2
     "L2/3 LBC":    (35.0, "dend"),   # assumed equal to L4 LBC
     "L2/3 ChC":    (35.0, "dend"),   # assumed equal to L4 LBC
+    "L5 LBC":      (35.0, "dend"),   # assumed equal to L4 LBC
+    "L5 NBC":      (35.0, "dend"),   # assumed equal to L4 LBC
 }
 
 # Numerical settings of paper 1
@@ -36,8 +38,9 @@ STUDY_PEAKS = [1.0, 3.0, 5.0, 10.0]      # plus 0, the unstimulated baseline
 
 # Which cells are simulated in detail as stimulated presynaptic neurons, and which form the unstimulated network.
 # Any cell of config.CELL_NAMES can be used: 6-10 L2/3 pyramidal, 11-15 L4 large basket, 16-20 and 37-41 L5
-# pyramidal (TTPC2, TTPC1), 32-36 L2/3 large basket.
+# pyramidal (TTPC2, TTPC1), 32-36 L2/3 large basket. cell_list.py adds 42-43 L5 large basket and 44-46 L5 nest basket.
 PRESYNAPTIC_CELLS = [16, 17, 18, 19, 20, 37, 38, 39, 40, 41]
+BASKET_CELLS = [42, 43, 44, 45, 46]              # L5 large and nest basket cells (cells/), stages *_baskets
 NETWORK = [(c, 5) for c in PRESYNAPTIC_CELLS]    # (cell id, copies with their own inputs): 50 L5 pyramidal cells
 
 # Detailed presynaptic runs, only as many as the surrogate needs: (condition, peak) -> neurons per cell model.

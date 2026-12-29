@@ -16,7 +16,8 @@ sys.path[:0] = [str(HERE), str(HERE.parent)]
 
 import settings as S                                             # noqa: E402
 from neuron_setup import build_cell                              # noqa: E402
-from config import F1_HZ, F2_HZ, HFS_AMPLITUDE_FACTOR, cell_type  # noqa: E402
+from cell_list import cell_type                                  # noqa: E402
+from config import F1_HZ, F2_HZ, HFS_AMPLITUDE_FACTOR  # noqa: E402
 
 CONDITIONS = ("baseline", "TIS", "HFS")
 
