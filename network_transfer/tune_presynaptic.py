@@ -14,6 +14,7 @@ Writes tuning/cell_<id>.json. An exact 1 Hz is not needed: the surrogate sets th
 import argparse
 import multiprocessing as mp
 import time
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
@@ -55,14 +56,14 @@ def main():
     target, log, cost = S.TARGET_RATE_HZ, [], {"short_axon": 0.0, "full_axon": 0.0}
 
     def ask(pool, axon, jobs):
-        out = pool.map(_count, jobs, chunksize=1)
+        out = list(pool.map(_count, jobs))
         for j, (n, s, c) in zip(jobs, out):
             log.append({"axon": axon, "strength_uS": j[0], "spikes": n, "seconds": s, "purpose": j[2]})
             cost[axon] += c
         return out
 
-    spawn = mp.get_context("spawn")
-    with spawn.Pool(a.cores, _init, (a.cell, a.dt, a.axon)) as pool:
+    spawn = mp.get_context("spawn")          # an executor stops when a cell cannot be built; mp.Pool would retry for ever
+    with ProcessPoolExecutor(a.cores, spawn, _init, (a.cell, a.dt, a.axon)) as pool:
         n, s, _ = ask(pool, "short_axon", [(0.0, 3.0, 1, 0)])[0]
         if n / s >= target:
             raise SystemExit(f"cell {a.cell} fires at {n / s:.1f} Hz without any input, so one excitatory synapse cannot "
@@ -73,7 +74,7 @@ def main():
         use = [r for r in log if 0 < r["strength_uS"] <= 4 * rough]
         A, K = fit_curve([r["strength_uS"] for r in use], [r["spikes"] for r in use], [r["seconds"] for r in use])
         w_short = strength_for(target, A, K)
-    with spawn.Pool(a.cores, _init, (a.cell, a.dt, None)) as pool:
+    with ProcessPoolExecutor(a.cores, spawn, _init, (a.cell, a.dt, None)) as pool:
         w3 = strength_for(min(3 * target, 0.8 * np.exp(A)), A, K)
         jobs = [(w, a.full_seconds / 2, 1, seg) for w in (w3, w_short) for seg in (2, 3)]
         full = ask(pool, "full_axon", jobs)

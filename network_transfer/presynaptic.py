@@ -16,7 +16,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent)]
 
 import settings as S                                             # noqa: E402
 from neuron_setup import build_cell                              # noqa: E402
-from cell_list import cell_type                                  # noqa: E402
+from cell_list import cell_type, holding_current_nA              # noqa: E402
 from config import F1_HZ, F2_HZ, HFS_AMPLITUDE_FACTOR  # noqa: E402
 
 CONDITIONS = ("baseline", "TIS", "HFS")
@@ -78,6 +78,10 @@ class PresynapticCell:
                 self._apply_field_direction(UniformField)
             self.axon_sec, self.axon_x, self.axon_um = self.sim.cell._find_midpoint_axon()
         self._add_synapse()
+        self.holding_nA = holding_current_nA(cell_id)
+        if self.holding_nA:
+            self.holding = self.h.IClamp(self.soma(0.5))
+            self.holding.delay, self.holding.dur, self.holding.amp = 0, 1e9, self.holding_nA
 
     def _apply_field_direction(self, UniformField):
         """Field parallel to the main axon, as in paper 1."""

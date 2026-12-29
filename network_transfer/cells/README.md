@@ -17,6 +17,10 @@ version 1.0.11, downloaded on 2026-12-29 from the Blue Brain open data bucket:
 `https://openbluebrain.s3.us-west-2.amazonaws.com/Portals/nmc-portal/assets/documents/static/METypes/<type>/<model>.zip`,
 where `<type>` is `L5_LBC_cNAC` or `L5_NBC_cNAC`.
 
+**Holding current:** with the full axon, these cells fire at 11 to 23 Hz without any input. `presynaptic.py` therefore gives
+each one the constant current that Blue Brain supplies with the model (first number in `current_amps.dat`, -0.04 to
+-0.06 nA into the soma). With it they are silent without input. The cells of the first study get no such current.
+
 **License:** CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/), Copyright (c) 2015 EPFL-BBP. See
 `LICENSE` in each folder. It allows non-commercial use with attribution, and changed versions must carry the same license.
 The license of the rest of this repository does not apply to these folders.

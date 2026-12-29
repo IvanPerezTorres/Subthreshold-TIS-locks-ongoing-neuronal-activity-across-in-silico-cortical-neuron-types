@@ -4,6 +4,7 @@ python tune_postsynaptic.py --cell 6 --inputs 500 --cores 4
 Repeated for every total number of inputs, so that a larger network is not simply a more active one."""
 import argparse
 import multiprocessing as mp
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
@@ -39,11 +40,12 @@ def main():
     p.add_argument("--seconds", type=float, default=30.0)
     p.add_argument("--placeholder", action="store_true", help="use Poisson trains instead of the fitted surrogate")
     a = p.parse_args()
-    with mp.get_context("spawn").Pool(a.cores, _init, (a.cell, a.inputs, a.placeholder)) as pool:
+    # an executor stops when a cell cannot be built; mp.Pool would retry for ever
+    with ProcessPoolExecutor(a.cores, mp.get_context("spawn"), _init, (a.cell, a.inputs, a.placeholder)) as pool:
         def rates_of(xs):
-            return pool.map(_rate, [(x, a.seconds, 900001) for x in xs], chunksize=1)
+            return list(pool.map(_rate, [(x, a.seconds, 900001) for x in xs]))
         scale, history = find_strength(rates_of, S.TARGET_RATE_HZ, 0.3, 3.0, points=max(a.cores, 3), limits=(1e-3, 100))
-        check = pool.map(_rate, [(scale, a.seconds, 910000 + k) for k in range(a.cores)], chunksize=1)
+        check = list(pool.map(_rate, [(scale, a.seconds, 910000 + k) for k in range(a.cores)]))
     save_json(post_tuning_file(a.cell, a.inputs), {
         "cell_id": a.cell, "inputs": a.inputs, "excitatory_scale": scale, "check_rate_hz": float(np.mean(check)),
         "check_spikes": round(sum(check) * a.seconds), "placeholder_trains": a.placeholder, "history_scale_hz": history})

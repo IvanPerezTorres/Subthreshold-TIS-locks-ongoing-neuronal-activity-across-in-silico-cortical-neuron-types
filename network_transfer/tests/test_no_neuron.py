@@ -246,3 +246,9 @@ def test_rough_search_ends_close_to_the_first_spikes(points):
         return [0.0 if w < 4e-4 else 60.0 * (1 - 4e-4 / w) + 3 for w in ws]
     rough, _ = find_strength(rates, 2.0, 1e-4, 1e-2, rounds=0, points=points, width=2)
     assert rates([2 * rough])[0] > 0 and rates([0.5 * rough])[0] == 0
+
+
+def test_only_the_added_basket_cells_get_a_holding_current():
+    from cell_list import EXTRA_CELLS, holding_current_nA
+    assert all(holding_current_nA(c) == 0 for c in range(1, 42))
+    assert all(-0.07 < holding_current_nA(c) < -0.03 for c in EXTRA_CELLS)

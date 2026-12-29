@@ -53,7 +53,8 @@ main axon, waveforms, 0.01 ms step, 34 °C, spike detection rule. HFS keeps the 
 has the same RMS field as TIS.
 
 Five L5 basket cells are added in `cells/` (ids 42 to 46) from the Blue Brain open data, under a CC BY-NC-SA 4.0 license; see
-`cells/README.md`. The first study's cell list does not change. Stimulated basket inputs are not yet used in step 5.
+`cells/README.md`. The first study's cell list does not change. The basket cells get a small constant current, because they
+otherwise fire without any input. Stimulated basket inputs are not yet used in step 5.
 
 Two controls run at 10 V/m with all inputs stimulated: `HFS` (no beat) and `SHIFTED` (TIS with a random delay for each
 input, so every input is locked but they share no phase).
