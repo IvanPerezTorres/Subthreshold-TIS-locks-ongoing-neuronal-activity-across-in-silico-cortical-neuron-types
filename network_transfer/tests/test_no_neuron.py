@@ -1,4 +1,5 @@
 """Checks that need no NEURON: python -m pytest network_transfer/tests"""
+import subprocess
 import sys
 from pathlib import Path
 
@@ -229,3 +230,9 @@ def test_basket_cells_are_added_after_the_cells_of_paper_1():
         assert "CC-BY-NC-SA" in (folder / "LICENSE").read_text()
         assert not [x for x in (folder / "template.hoc").read_text().splitlines() if x.strip().startswith("replace_axon()")]
         assert cell_list.cell_type(c) in S.SYNAPSE_SITE
+
+
+@pytest.mark.parametrize("script", ["tune_presynaptic", "run_presynaptic", "tune_postsynaptic", "run_network", "analyse", "neuron_setup"])
+def test_every_script_starts_on_its_own(script, tmp_path):
+    r = subprocess.run([sys.executable, Path(neuron_setup.__file__).with_name(f"{script}.py"), "--help"], cwd=tmp_path, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-500:]

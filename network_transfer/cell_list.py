@@ -1,7 +1,9 @@
 """Cells of this study: the 41 of paper 1 (config.CELL_NAMES, unchanged) and L5 basket cells kept in cells/."""
+import sys
 from pathlib import Path
 
-import config
+sys.path.insert(1, str(Path(__file__).resolve().parent.parent))
+import config                                                                         # noqa: E402
 
 EXTRA_DIR = Path(__file__).resolve().parent / "cells"
 EXTRA_CELLS = {42: ("L5_LBC_cNAC187_1", "L5 LBC"), 43: ("L5_LBC_cNAC187_5", "L5 LBC"),
