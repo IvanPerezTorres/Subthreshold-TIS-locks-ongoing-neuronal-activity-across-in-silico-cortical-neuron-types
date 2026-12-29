@@ -26,6 +26,8 @@ def main():
     p.add_argument("--weight", type=float, help="skip the tuning file and use this weight (uS)")
     p.add_argument("--angle", type=float, default=0.0, help="degrees between the field and the main axon")
     p.add_argument("--turn", type=float, default=0.0, help="degrees around the main axon, with --angle")
+    p.add_argument("--fast-field", action=argparse.BooleanOptionalAction, default=S.FAST_FIELD,
+                   help="apply the field as a membrane current, or as in paper 1 (default: FAST_FIELD in settings.py)")
     a = p.parse_args()
     if (a.condition == "baseline") != (a.peak == 0):
         p.error("baseline goes with --peak 0, TIS and HFS with a positive --peak")
@@ -34,7 +36,7 @@ def main():
         return print(f"exists: {out}")
     weight = a.weight if a.weight is not None else json.loads(tuning_file(a.cell).read_text())["weight_uS"]
     ms = a.seconds * 1000
-    cell = PresynapticCell(a.cell, dt=a.dt, angle_deg=a.angle, turn_deg=a.turn)
+    cell = PresynapticCell(a.cell, dt=a.dt, angle_deg=a.angle, turn_deg=a.turn, fast_field=a.fast_field)
     inputs = input_times(S.INPUT_RATE_HZ, ms, a.cell, a.copy, a.segment)
     angle, unit = cell.field_angle_deg()
     t0 = time.process_time()
@@ -46,7 +48,7 @@ def main():
         "cell_id": a.cell, "cell_type": cell.type, "copy": a.copy, "segment": a.segment, "condition": a.condition,
         "tis_peak_V_per_m": a.peak, "amp_per_carrier_V_per_m": a.peak / 2, "weight_uS": weight,
         "input_rate_hz": S.INPUT_RATE_HZ, "synapse": cell.site, "field_axon_angle_deg": angle,
-        "asked_angle_deg": a.angle, "asked_turn_deg": a.turn,
+        "asked_angle_deg": a.angle, "asked_turn_deg": a.turn, "fast_field": a.fast_field,
         "field_per_unit_amp": unit, "seconds": a.seconds, "discard_ms": S.DISCARD_MS, "dt_ms": a.dt,
         "axon_spikes": len(r["axon_spikes_ms"]), "vm_median_mV": r["vm_median_mV"], "computing_s": took},
         spikes_ms=since)            # ms since the field started, so beat phase = 2 pi 20 t

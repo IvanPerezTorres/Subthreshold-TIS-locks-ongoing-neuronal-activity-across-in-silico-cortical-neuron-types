@@ -20,24 +20,26 @@ time limit).
 | 5c | `slurm/submit.sh connected` | The main experiment again, with connections among the postsynaptic neurons (MPI) |
 | 6 | `python analyse.py [--connected]` | Locking caused by the field, its interval, and the number of inputs needed |
 
-Before step 1, compile the mechanisms with optimisation (`-O2`). Without it the runs take more than twice as long. Delete
-the files of an earlier compile first: they are reused without a warning, even if they were made without `-O2`.
+Before step 1, compile the mechanisms with optimisation (`-O2`), in `simulation/` and in `network_transfer/`. Without it the
+runs take more than twice as long. Delete the files of an earlier compile first: they are reused without a warning, even
+if they were made without `-O2`.
 
 Linux, from the repository folder:
 
-    cd simulation
-    rm -rf x86_64
-    nrnivmodl -incflags -O2 mechanisms
-    cd ..
+    for d in simulation network_transfer; do
+        (cd $d && rm -rf x86_64 && nrnivmodl -incflags -O2 mechanisms)
+    done
 
 Windows (PowerShell), where `nrnivmodl` has no `-incflags`:
 
-    cd simulation
-    Remove-Item mechanisms\*.o, mechanisms\*.cpp, nrnmech.dll -ErrorAction SilentlyContinue
     $env:MAKEFLAGS = "EXTRA_FLAGS=-O2"
-    nrnivmodl mechanisms
+    foreach ($d in "simulation", "network_transfer") {
+        cd $d
+        Remove-Item mechanisms\*.o, mechanisms\*.cpp, nrnmech.dll -ErrorAction SilentlyContinue
+        nrnivmodl mechanisms
+        cd ..
+    }
     Remove-Item Env:MAKEFLAGS
-    cd ..
 
 Then check that all 46 cells are built correctly (a few minutes): `cd network_transfer`, then
 `python neuron_setup.py --check`.
@@ -66,6 +68,9 @@ Different here:
 - **Speed:** cells that never get a field (tuning, and the unstimulated neurons) are built without NEURON's `extracellular`
   mechanism, which only the field needs. Single cells then run 5 to 7 times faster and driven neurons about 2.5 times.
   Voltages agree to 0.000001 mV at first. In a strongly driven neuron, rounding differences then grow, as in any such model.
+- **Field:** it enters as an equivalent membrane current (`fast_field.py`), 3 to 6 times faster than `extracellular`. The voltages
+  agree within 0.000001 mV at 40 V/m. `FAST_FIELD = False` in `settings.py`, or `--no-fast-field` for one run, gives the first
+  study's own method. `python tests/check_neuron.py fastfield` compares the two.
 - **Baseline:** one synapse with 100 weak random inputs per second replaces hundreds of tuned synapses.
 - **Seeds:** each neuron has its own input. The first study used seed 123 throughout, which would make a population
   fire together. TIS, HFS and no-field runs of the same neuron share their input, so they are compared in pairs.

@@ -271,3 +271,13 @@ def test_field_can_point_at_any_angle_to_the_axon():
     assert np.isclose(field_direction(axon, 90, 0) @ field_direction(axon, 90, 90), 0)
     assert pre_file(16, 0, 0, "TIS", 1.0).parent.parent.name == "presynaptic"
     assert pre_file(16, 0, 0, "TIS", 1.0, 90, 0).parent.parent.name == "orientations"
+
+
+def test_field_currents_of_a_branched_cable():
+    """Three segments that meet at a point without membrane: the currents are those of the resistor network, and sum to zero."""
+    from fast_field import axial_currents
+    ve, r = np.array([1.0, 0.0, -4.0]), np.array([1.0, 2.0, 4.0])
+    middle = np.sum(ve / r) / np.sum(1 / r)
+    found = axial_currents(3, 4, [(0, 3, 1.0), (1, 3, 2.0), (3, 2, 4.0)], ve)
+    assert np.allclose(found, (middle - ve) / r) and np.isclose(found.sum(), 0)
+    assert np.allclose(axial_currents(3, 4, [(0, 3, 1.0), (1, 3, 2.0), (3, 2, 4.0)], np.ones(3)), 0)

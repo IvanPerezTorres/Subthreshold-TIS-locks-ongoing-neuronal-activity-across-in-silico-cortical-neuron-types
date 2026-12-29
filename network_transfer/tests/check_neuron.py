@@ -1,8 +1,9 @@
 """Checks that need NEURON and compiled mechanisms. Slow (minutes), so run by hand: python tests/check_neuron.py [part]
-Parts: paper1, repeat, nofield. None of them measures locking or its transfer."""
+Parts: paper1, repeat, nofield, fastfield. None of them measures locking or its transfer."""
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import numpy as np
@@ -17,7 +18,7 @@ CELL, MS = 34, 30.0
 
 def paper1():
     """The field and the integration give the voltage trace that paper 1's own stimulate() gives."""
-    c = PresynapticCell(CELL)
+    c = PresynapticCell(CELL, fast_field=False)
     mine = c.run(0.0, [], "TIS", amp=40.0, total_ms=MS, trace=True)
     t, w = waveform("TIS", 40.0, MS)
     c.sim.cell.save_path_plots = tempfile.mkdtemp()
@@ -52,6 +53,27 @@ def nofield():
     assert np.max(np.abs(a - b)) < 1e-4 and a.max() > 0
 
 
+def fastfield():
+    """The field as a membrane current gives the voltages of paper 1's method: strong TIS, input that fires the cell, and
+    voltages compared at the soma and at every 7th segment, for the field along the axon and at an angle."""
+    def run(cell, angle, fast):
+        out = str(Path(folder) / f"{cell}_{angle}_{fast}.npy")
+        code = (f"import sys; sys.path[:0] = {sys.path[:1]!r}\nfrom presynaptic import PresynapticCell\nimport numpy as np\n"
+                f"c = PresynapticCell({cell}, angle_deg={angle}, turn_deg=30, fast_field={fast})\n"
+                "rec = [c.h.Vector().record(s._ref_v, 0.1) for s in [s for sec in c.h.allsec() for s in sec][::7]]\n"
+                "r = c.run(5e-3, [5., 6., 7., 8.], 'TIS', amp=20.0, total_ms=25.0)\n"
+                f"assert len(r['spikes_ms'])\nnp.save({out!r}, np.array([np.array(x) for x in rec]))")
+        t0 = time.time()
+        subprocess.run([sys.executable, "-c", code], check=True, stdout=subprocess.DEVNULL)
+        return np.load(out), time.time() - t0
+    with tempfile.TemporaryDirectory() as folder:
+        for cell, angle in ((16, 0), (43, 60)):
+            (a, ta), (b, tb) = run(cell, angle, False), run(cell, angle, True)
+            print(f"fastfield: cell {cell}, {angle} deg: largest difference {np.max(np.abs(a - b)):.1e} mV in {len(a)} segments over "
+                  f"25 ms at 40 V/m peak; {ta:.0f} s and {tb:.0f} s with building")
+            assert np.max(np.abs(a - b)) < 1e-5
+
+
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["paper1", "repeat", "nofield"]:
+    for name in sys.argv[1:] or ["paper1", "repeat", "nofield", "fastfield"]:
         globals()[name]()

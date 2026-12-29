@@ -4,6 +4,11 @@ results/
 simulation/x86_64/
 simulation/arm64/
 simulation/nrnmech.dll
+network_transfer/x86_64/
+network_transfer/arm64/
+network_transfer/mechanisms/*.o
+network_transfer/mechanisms/*.c
+network_transfer/mechanisms/*.cpp
 simulation/AllData/
 simulation/AllPlots/
 simulation/SaveState/

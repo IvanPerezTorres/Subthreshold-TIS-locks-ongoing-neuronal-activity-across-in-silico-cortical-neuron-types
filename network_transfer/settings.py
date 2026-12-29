@@ -36,6 +36,10 @@ DISCARD_MS = 1000.0        # start of every segment left out of rates and phase 
 # Fields: peak of the TIS envelope (V/m). HFS (one 2000 Hz carrier) has the same RMS field.
 STUDY_PEAKS = [1.0, 3.0, 5.0, 10.0]      # plus 0, the unstimulated baseline
 
+# True: the field enters as an equivalent membrane current (fast_field.py), with the same voltages 3 to 6 times faster.
+# False: NEURON's 'extracellular' mechanism, exactly as in paper 1. run_presynaptic.py --no-fast-field does the same for one run.
+FAST_FIELD = True
+
 # Which cells are simulated in detail as stimulated presynaptic neurons, and which form the unstimulated network.
 # Any cell of config.CELL_NAMES can be used: 6-10 L2/3 pyramidal, 11-15 L4 large basket, 16-20 and 37-41 L5
 # pyramidal (TTPC2, TTPC1), 32-36 L2/3 large basket. cell_list.py adds 42-43 L5 large basket and 44-46 L5 nest basket.

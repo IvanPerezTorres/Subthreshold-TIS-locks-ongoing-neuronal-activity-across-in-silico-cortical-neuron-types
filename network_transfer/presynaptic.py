@@ -75,16 +75,22 @@ def cut_axon(h, soma, beyond_um):
 class PresynapticCell:
     """Build once, then call run() as often as needed; run() always starts from the same initial state."""
 
-    def __init__(self, cell_id, dt=S.DT_MS, field=True, verbose=False, angle_deg=0.0, turn_deg=0.0):
+    def __init__(self, cell_id, dt=S.DT_MS, field=True, verbose=False, angle_deg=0.0, turn_deg=0.0, fast_field=S.FAST_FIELD):
         """field=False: the same cell without the parts that only the field needs. It gives the same voltages 5 to 7
-        times faster, for tuning. angle_deg and turn_deg point the field away from the main axon (field_direction)."""
+        times faster, for tuning. angle_deg and turn_deg point the field away from the main axon (field_direction).
+        fast_field=True: the field enters as a membrane current instead of through 'extracellular' (fast_field.py)."""
         self.cell_id, self.type, self.dt, self.field = cell_id, cell_type(cell_id), dt, field
-        self.h, self.sim = build_cell(cell_id, dt, S.TEMP_C, verbose, field=field)
+        self.fast_field = field and fast_field
+        self.h, self.sim = build_cell(cell_id, dt, S.TEMP_C, verbose, field=field and not fast_field)
         self.soma = self.sim.cell._get_soma_section()
         with contextlib.nullcontext() if verbose else contextlib.redirect_stdout(io.StringIO()):
             if field:
                 from elec_field import UniformField
                 self._apply_field_direction(UniformField, angle_deg, turn_deg)
+            if self.fast_field:
+                from fast_field import insert_field, load_mechanism
+                load_mechanism(self.h)
+                insert_field(self.h)
             self.axon_sec, self.axon_x, self.axon_um = self.sim.cell._find_midpoint_axon()
         self._add_synapse()
         self.holding_nA = holding_current_nA(cell_id)
@@ -135,7 +141,7 @@ class PresynapticCell:
         tv = h.Vector(np.hstack((pad, t_wave + S.ONSET_MS)))
         wv = h.Vector(np.hstack((np.zeros(len(pad)), wave)))
         zeros = h.Vector(2)
-        wv.play(h._ref_stim_xtra, tv, 1)
+        wv.play(h._ref_s_fieldcur if self.fast_field else h._ref_stim_xtra, tv, 1)
         zeros.play(h._ref_stim2_xtra, h.Vector([0, 1e9]), 1)
         rec_t = h.Vector().record(h._ref_t)
         rec_v = h.Vector().record(self.soma(0.5)._ref_v)
