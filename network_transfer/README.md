@@ -45,7 +45,8 @@ Then check that all 46 cells are built correctly (a few minutes): `cd network_tr
 `python neuron_setup.py --check`.
 
 Add `--dry-run` after a stage to see the jobs without submitting. Run a stage again after a failure or
-a time limit: only what is missing is submitted. Results go to `results/network_transfer/`, or to `$TRANSFER_RESULTS`.
+a time limit: only what is missing is submitted. A cell that takes over 15 minutes to build ends its job, so that
+a stuck build cannot hold a core until the time limit. Results go to `results/network_transfer/`, or to `$TRANSFER_RESULTS`.
 
 `python sample_size.py` gives the spikes needed at each field, for gains that you assume.
 

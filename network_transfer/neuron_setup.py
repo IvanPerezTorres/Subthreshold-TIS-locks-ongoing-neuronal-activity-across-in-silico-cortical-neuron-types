@@ -10,6 +10,7 @@ every build is also compared with cell_reference.json.
     python neuron_setup.py --write            make cell_reference.json again, after a change to the cell models"""
 import argparse
 import contextlib
+import faulthandler
 import io
 import json
 import math
@@ -24,6 +25,7 @@ ROOT = HERE.parent
 SIM_DIR = Path(os.environ.get("TIS_SIM_DIR", ROOT / "simulation")).resolve()
 REFERENCE = HERE / "cell_reference.json"
 TOLERANCE = 1e-6                              # relative, for the sums; counts must be equal
+BUILD_LIMIT_S = 900                           # a build takes seconds; one that is stuck ends the process, so that it cannot hold a cluster job
 
 
 def no_gui():
@@ -146,6 +148,7 @@ def build_cell(cell_id, dt, temp, verbose=False, check=True, field=True):
     sys.path.insert(0, str(SIM_DIR))
     import matplotlib
     matplotlib.use("Agg")
+    faulthandler.dump_traceback_later(BUILD_LIMIT_S, exit=True, file=sys.__stderr__)
     with contextlib.nullcontext() if verbose else contextlib.redirect_stdout(io.StringIO()):
         from neuron import h
         no_window_thread()
@@ -157,6 +160,7 @@ def build_cell(cell_id, dt, temp, verbose=False, check=True, field=True):
         if cell_id > 41:
             _add_extra_cells(h)
         sim = NeuronSim_myelin(human_or_mice=1, cell_id=cell_id, temp=temp, dt=dt, myelin=True)
+    faulthandler.cancel_dump_traceback_later()
     if check:
         check_build(cell_id, fingerprint(h), field)
     return h, sim
