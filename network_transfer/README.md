@@ -72,6 +72,8 @@ Different here:
 - **Speed:** cells that never get a field (tuning, and the unstimulated neurons) are built without NEURON's `extracellular`
   mechanism, which only the field needs. Single cells then run 5 to 7 times faster and driven neurons about 2.5 times.
   Voltages agree to 0.000001 mV at first. In a strongly driven neuron, rounding differences then grow, as in any such model.
+- **Longer axon (test only):** `PresynapticCell(cell, longer_axon_um=12000)` adds straight, myelinated axon along the field to the
+  main axon (`long_axon.py`). It needs the fast field. No stage of the study uses it.
 - **Field:** it enters as an equivalent membrane current (`fast_field.py`), 3 to 6 times faster than `extracellular`. The voltages
   agree within 0.000001 mV at 40 V/m. `FAST_FIELD = False` in `settings.py`, or `--no-fast-field` for one run, gives the first
   study's own method. `python tests/check_neuron.py fastfield` compares the two.

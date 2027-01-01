@@ -75,10 +75,14 @@ def cut_axon(h, soma, beyond_um):
 class PresynapticCell:
     """Build once, then call run() as often as needed; run() always starts from the same initial state."""
 
-    def __init__(self, cell_id, dt=S.DT_MS, field=True, verbose=False, angle_deg=0.0, turn_deg=0.0, fast_field=S.FAST_FIELD):
+    def __init__(self, cell_id, dt=S.DT_MS, field=True, verbose=False, angle_deg=0.0, turn_deg=0.0, fast_field=S.FAST_FIELD,
+                 longer_axon_um=0.0):
         """field=False: the same cell without the parts that only the field needs. It gives the same voltages 5 to 7
         times faster, for tuning. angle_deg and turn_deg point the field away from the main axon (field_direction).
-        fast_field=True: the field enters as a membrane current instead of through 'extracellular' (fast_field.py)."""
+        fast_field=True: the field enters as a membrane current instead of through 'extracellular' (fast_field.py).
+        longer_axon_um: length added to the main axon, along the field (long_axon.py); needs the fast field."""
+        if longer_axon_um and not (field and fast_field):
+            raise ValueError("a longer axon needs field=True and fast_field=True")
         self.cell_id, self.type, self.dt, self.field = cell_id, cell_type(cell_id), dt, field
         self.fast_field = field and fast_field
         self.h, self.sim = build_cell(cell_id, dt, S.TEMP_C, verbose, field=field and not fast_field)
@@ -87,6 +91,9 @@ class PresynapticCell:
             if field:
                 from elec_field import UniformField
                 self._apply_field_direction(UniformField, angle_deg, turn_deg)
+            if longer_axon_um:
+                from long_axon import lengthen
+                self.added_axon = lengthen(self.h, self.soma, longer_axon_um)
             if self.fast_field:
                 from fast_field import insert_field, load_mechanism
                 load_mechanism(self.h)
