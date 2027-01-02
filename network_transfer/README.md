@@ -53,6 +53,19 @@ a stuck build cannot hold a core until the time limit. Results go to `results/ne
 `python rate_test.py --cores 8` is a small test for one computer, not a step of the study: two cells at about 1, 5, 10 and 30 Hz,
 with 1 V/m at five orientations, recorded at the end of the axon.
 
+## The field of two electrode pairs in 3D (`volume/`)
+A separate test, not a step of the study. `volume_field.py` computes the field of each electrode pair in a block of tissue
+(40 x 40 x 20 mm, uniform conductivity) and puts a detailed neuron anywhere in it. Each pair keeps its own frequency, so a neuron
+gets two fields that differ from place to place. The neurons stand upright, not along the field as in the first study.
+
+| Script | What it does |
+|---|---|
+| `python volume/shifts.py 16 2.56e-3 shifts/c16.npz [--places]` | How far TIS at 1, 3 and 5 V/m, and both pairs at 2,000 Hz as control, move the spikes at the ends of the axon |
+| `TIS_SHIFTS=shifts python volume/silent_neuron.py 1 20 0.73 silent/s1.npz` | A silent L5 pyramidal neuron outside the field, driven by 1,041 such neurons (needs cells 1, 6, 11, 16, 21, 32, 37, 43, 44) |
+| `python volume/networks/networks.py results.jsonl` | Two connected networks of simplified neurons, one in the field |
+
+Field values are the peak of the sum of both fields at the center. Checks without NEURON: `python -m pytest tests/test_volume.py`.
+
 ## What comes from the first study
 Used unchanged from `simulation/`: cell models, myelinated axons, field coupling (`xtra`), field direction along the
 main axon, waveforms, 0.01 ms step, 34 °C, spike detection rule. HFS keeps the first study's amplitude (A√2), so it
