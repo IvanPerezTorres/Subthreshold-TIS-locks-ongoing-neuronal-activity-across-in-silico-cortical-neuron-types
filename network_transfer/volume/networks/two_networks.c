@@ -32,10 +32,10 @@ static void wire(Out*o,int lo,int hi,int k,double d0,double d1,int axon){
   for(int t=0;t<N;t++)for(int q=0;q<k;q++){int j=src[(long)t*k+q];Out*x=&o[lo+j];x->to[x->n]=t;x->d[x->n++]=axon?ax[j]+U():d0+(d1-d0)*U();}
   free(src);free(c);free(ax);}
 int main(int a,char**g){
-  if(a<15){fprintf(stderr,"seed seconds shift_ms back_kHz wAB wBA f_rec wI delay spread J kI shiftI raster_file\n");return 1;}
+  if(a<15){fprintf(stderr,"seed seconds shift_ms back_kHz wAB wBA f_rec wI delay spread J kI shiftI raster_file [phaseI]\n");return 1;}
   uint64_t z=strtoull(g[1],0,10)*0x9E3779B97F4A7C15ull+1;for(int i=0;i<4;i++){z^=z>>30;z*=0xBF58476D1CE4E5B9ull;z^=z>>27;s[i]=z+i*77;}
   double sec=atof(g[2]),sh=atof(g[3]),nu=atof(g[4]),wAB=atof(g[5]),wBA=atof(g[6]),f=atof(g[7]),wI=atof(g[8]),delay=atof(g[9]),spread=atof(g[10]),J=atof(g[11]);
-  int kI=atoi(g[12]);double shI=atof(g[13]);FILE*rf=strcmp(g[14],"-")?fopen(g[14],"w"):0;
+  int kI=atoi(g[12]);double shI=atof(g[13]),phI=a>15?atof(g[15])*M_PI/180:0;FILE*rf=strcmp(g[14],"-")?fopen(g[14],"w"):0;
   const int K=800;int kr=(int)(f*K+.5);const double TM=20,TE=3,TI=8,TH=20,VR=5;       /* ms, mV above rest */
   /* a synaptic jump of size 1 in the current gives a peak of 1 mV: normalise the current */
   double pe=TM*TE/(TM-TE)*log(TM/TE),pi=TM*TI/(TM-TI)*log(TM/TI);
@@ -55,7 +55,7 @@ int main(int a,char**g){
         float y=V[i]+(float)dm*(-V[i]+E[i]-I[i]);V[i]=R[i]>0?(float)VR:y;R[i]-=R[i]>0;}
       memset(re,0,sizeof(float)*N);memset(ri,0,sizeof(float)*N);
       for(int i=0;i<N;i++)if(V[i]>=TH){V[i]=VR;R[i]=i<NE?20:10;sp[ns++]=i;}
-      for(int q=0;q<ns;q++){int i=sp[q],e=i<NE;double at=now+(n==0?(e?sh:shI)*cos(w*now):0);
+      for(int q=0;q<ns;q++){int i=sp[q],e=i<NE;double at=now+(n==0?(e?sh*cos(w*now):shI*cos(w*now+phI)):0);
         if(t>=skip){int y=!e;C[n][y]+=cos(w*at);S[n][y]+=sin(w*at);cnt[n][y]++;
           if(e){int hh=t>=(T+skip)/2;H[n][hh][0]+=cos(w*at);H[n][hh][1]+=sin(w*at);hc[n][hh]++;}
           if(rf)fprintf(rf,"%d %d %.1f\n",n,i,at);}

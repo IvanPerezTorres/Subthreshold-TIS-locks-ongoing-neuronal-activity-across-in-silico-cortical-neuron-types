@@ -19,7 +19,7 @@ c=PostsynapticCell(37,0,len(read_map(37)['E'])); h=c.h; ms=sec*1000
 ev=[]; spk=[]                                       # contact events: (presynaptic spike, contact, time) ; presynaptic spikes: (input, time, cell, row)
 con=0; contacts=[]
 for k,(side,name,rows) in enumerate(c.inputs):
-    r=np.random.default_rng([43,seed,k]); t=np.sort(r.uniform(0,ms,r.poisson(ms/1000))); cell=stand(side,name); row=r.integers(len(table[cell][0]),size=len(t)); spread=2.*r.standard_normal()
+    r=np.random.default_rng([43,seed,k]); t=np.sort(r.uniform(0,ms,r.poisson(ms/1000))); cell=stand(side,name); row=r.random(len(t)); spread=2.*r.standard_normal()
     ids=range(len(spk),len(spk)+len(t)); spk+=[(k,a,cell,b) for a,b in zip(t,row)]
     for q,(syn,delay,w) in zip(rows,c.sources[k]):
         U,D,F=abs(q[COL['use']]),abs(q[COL['dep']]),abs(q[COL['fac']]); rr=np.random.default_rng([44,seed,con]); u=0.;tf=0.;R=1;ts=0.
@@ -41,7 +41,7 @@ def moved(E,turn,who='all'):
     """time shift (ms) of every presynaptic spike; turn = the beat starts earlier by this share of its period"""
     d=np.zeros(len(spk))
     for cell,(rows,F) in table.items():
-        j=np.flatnonzero(spk[:,2]==cell); rr=rows[spk[j,3].astype(int)]; f=F[E][rr[:,0],rr[:,1]]; d[j]=f[:,0].real
+        j=np.flatnonzero(spk[:,2]==cell); rr=rows[(spk[j,3]*len(rows)).astype(int)]; f=F[E][rr[:,0],rr[:,1]]; d[j]=f[:,0].real
         if f.shape[1]>1: d[j]+=2*np.real(f[:,1]*np.exp(2j*np.pi*(spk[j,1]/BEAT+turn)))
     return d if who=='all' else np.where(isE,d,0)
 def queue(shift,a=0,b=1e12):
@@ -53,10 +53,10 @@ V=c.soma(.5)._ref_v; h.dt=DT; h.steps_per_ms=40
 def go(k1,q,save=None,stop=False):
     k=round(h.t/DT); res=[]; old=V[0]
     while k<k1:
+        if save is not None and k%800==0: s=h.SaveState(); s.save(); save.append((k,s))                 # before this step's releases
         for i,f in q.get(k,()):
             s,names,amp=KICK[i]
             for n,x in zip(names,amp): setattr(s,n,getattr(s,n)+x*f)
-        if save is not None and k%800==0: s=h.SaveState(); s.save(); save.append((k,s))
         h.fadvance(); k+=1; v=V[0]
         if v>=-20>old:
             res.append((k-1+(-20-old)/(v-old))*DT)
